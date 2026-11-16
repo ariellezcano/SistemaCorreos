@@ -55,6 +55,7 @@ export class RegistroUsuarioService {
 
    BusquedaPorDni(dni: any) {
     this.other_header = Utils.getHeader();
+    //URLPersona: 'http://10.125.31.23/api_sistemas/policia/getDni_policia/' + dni,
     return this.http
       .get(this.busquedaPersona + '/getDni_policia/' + dni, {
         headers: this.other_header,
