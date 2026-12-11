@@ -1,42 +1,116 @@
-<div class="login-wrapper d-flex align-items-center justify-content-center vh-100">
+<div
+  class="login-wrapper d-flex align-items-center justify-content-center vh-100"
+>
   <div class="login-box shadow-lg">
+    <!-- ENCABEZADO -->
+
     <div class="text-center mb-4">
       <img src="assets/img/tecnologia.png" alt="Escudo" class="login-logo" />
+
       <h3 class="title">Sistema Policial</h3>
+
       <p class="subtitle">Ministerio de Seguridad</p>
     </div>
 
+    <!-- FORMULARIO -->
+
     <form (ngSubmit)="login()" [formGroup]="form">
+      <!-- USUARIO -->
+
       <div class="mb-3">
-        <label class="form-label">Usuario Pol. Digital</label>
+        <label class="form-label"> Usuario Pol. Digital </label>
+
         <div class="input-group">
-          <span class="input-group-text"><i class="bi bi-person-fill"></i></span>
+          <span class="input-group-text">
+            <i class="bi bi-person-fill"></i>
+          </span>
+
           <input
             type="text"
             class="form-control"
             placeholder="Ingrese su usuario"
             formControlName="usuario"
+            autocomplete="username"
+            [readOnly]="cargando"
+            [class.is-invalid]="
+              form.get('usuario')?.invalid && form.get('usuario')?.touched
+            "
           />
         </div>
+
+        <small
+          class="text-danger"
+          *ngIf="form.get('usuario')?.invalid && form.get('usuario')?.touched"
+        >
+          Ingrese su usuario de Policía Digital.
+        </small>
       </div>
 
+      <!-- CONTRASEÑA -->
+
       <div class="mb-4">
-        <label class="form-label">Contraseña</label>
+        <label class="form-label"> Contraseña </label>
+
         <div class="input-group">
-          <span class="input-group-text"><i class="bi bi-lock-fill"></i></span>
+          <span class="input-group-text">
+            <i class="bi bi-lock-fill"></i>
+          </span>
+
           <input
             type="password"
             class="form-control"
             placeholder="Ingrese su contraseña"
             formControlName="contrasenia"
+            autocomplete="current-password"
+            [readOnly]="cargando"
+            [class.is-invalid]="
+              form.get('contrasenia')?.invalid &&
+              form.get('contrasenia')?.touched
+            "
           />
         </div>
+
+        <small
+          class="text-danger"
+          *ngIf="
+            form.get('contrasenia')?.invalid && form.get('contrasenia')?.touched
+          "
+        >
+          Ingrese su contraseña.
+        </small>
       </div>
 
-      <button class="btn btn-primary w-100 py-2">
-        <i class="bi bi-shield-lock-fill me-2"></i> Ingresar
+      <!-- BOTON INGRESAR -->
+
+      <button
+        type="submit"
+        class="btn btn-primary w-100 py-2"
+        [disabled]="cargando"
+        [attr.aria-busy]="cargando"
+      >
+        <!-- ESTADO NORMAL -->
+
+        <ng-container *ngIf="!cargando">
+          <i class="bi bi-shield-lock-fill me-2"></i>
+
+          Ingresar
+        </ng-container>
+
+        <!-- ESTADO CARGANDO -->
+
+        <ng-container *ngIf="cargando">
+          <span
+            class="spinner-border spinner-border-sm me-2"
+            role="status"
+            aria-hidden="true"
+          ></span>
+
+          Autenticando...
+        </ng-container>
       </button>
     </form>
+
+    <!-- PIE DE PAGINA -->
 
     <p class="footer-text mt-3">© Policía de la Provincia — {{ anioActual }}</p>
   </div>

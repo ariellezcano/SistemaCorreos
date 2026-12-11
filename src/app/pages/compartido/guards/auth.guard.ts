@@ -1,23 +1,33 @@
 import { Injectable } from '@angular/core';
-import { CanActivate, Router } from '@angular/router';
-import { Utils } from 'src/app/utils/utils';
+
+import { CanActivate, Router, UrlTree } from '@angular/router';
+
+import { AuthService } from 'src/app/auth/auth.service';
 
 @Injectable({
-  providedIn: 'root'
+  providedIn: 'root',
 })
 export class AuthGuard implements CanActivate {
+  constructor(
+    private router: Router,
+    private authService: AuthService,
+  ) {}
 
-  constructor(private router: Router) {}
+  // ======================================================
+  // VERIFICAR ACCESO A RUTAS PROTEGIDAS
+  // ======================================================
 
-  canActivate(): boolean {
-
-    const personal = Utils.getSession('personal');
-
-    if (!personal) {
-      this.router.navigate(['/login']);
-      return false;
+  canActivate(): boolean | UrlTree {
+    if (this.authService.estaAutenticado()) {
+      return true;
     }
 
-    return true;
+    // Eliminar sesiones inválidas o expiradas.
+
+    this.authService.limpiarSesion();
+
+    // Redireccionar al login.
+
+    return this.router.createUrlTree(['/login']);
   }
 }

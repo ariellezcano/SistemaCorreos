@@ -1,138 +1,317 @@
 import { Component, OnInit } from '@angular/core';
+
 import { FormBuilder, Validators } from '@angular/forms';
+
 import { Router } from '@angular/router';
-import {
-  RegistroUsuarioService,
-  UsuarioService,
-} from '../services/index.service';
-import Swal from 'sweetalert2';
-import { Usuarios } from '../modelos/index.models';
+
+import { HttpErrorResponse } from '@angular/common/http';
+
 import { lastValueFrom } from 'rxjs';
-import { Utils } from '../utils/utils';
-import { UsuarioRol } from '../modelos/componentes/relacionModelos/usuarioRol';
+
+import Swal from 'sweetalert2';
+
+import { AuthService } from '../auth/auth.service';
+
+import { LoginResponse } from '../auth/auth.models';
 
 @Component({
   selector: 'app-login',
+
   templateUrl: './login.component.html',
+
   styleUrls: ['./login.component.scss'],
 })
 export class LoginComponent implements OnInit {
   anioActual = new Date().getFullYear();
 
-  item: UsuarioRol;
-
-  id: number = 0;
-  datosPersonal: any;
+  cargando: boolean = false;
 
   form = this.fb.group({
     usuario: ['', Validators.required],
+
     contrasenia: ['', Validators.required],
   });
 
   constructor(
     private fb: FormBuilder,
+
     private router: Router,
-    private wsdlRegistro: RegistroUsuarioService,
-    private wsdlUsuario: UsuarioService
-  ) {
-    this.item = new UsuarioRol();
+
+    private authService: AuthService,
+  ) {}
+
+  // ======================================================
+  // INICIALIZACION
+  // ======================================================
+
+  ngOnInit(): void {
+    if (this.authService.estaAutenticado()) {
+      this.router.navigate(
+        ['/pages/principal'],
+
+        {
+          replaceUrl: true,
+        },
+      );
+
+      return;
+    }
+
+    // Eliminar sesiones anteriores o expiradas.
+
+    this.authService.limpiarSesion();
   }
 
-  ngOnInit(): void {}
+  // ======================================================
+  // LOGIN
+  // ======================================================
 
-  async login() {
-    if (this.form.invalid) return;
+  async login(): Promise<void> {
+    if (this.cargando) {
+      return;
+    }
 
-    const { usuario, contrasenia } = this.form.value;
-    try {
-      // Buscar el usuario logeado en Policia Digital
-      let res = await this.wsdlRegistro.getLogin(usuario, contrasenia);
-      const jsonData = JSON.parse(JSON.stringify(res));
+    if (this.form.invalid) {
+      this.form.markAllAsTouched();
 
-      if (jsonData.code == 200) {
-        //console.log(jsonData)
-        this.id = jsonData.data;
+      return;
+    }
 
-        // Si el usuario existe se procede a buscar al mismo usuario
-        // en la base de datos del sistema
-        if (this.id > 0) {
-          this.login2();
-        }
-      } else if (jsonData.code == 204) {
-        Swal.fire({
-          icon: 'error',
-          title: 'Alerta...',
-          text: 'Usted no se encuentra registrado en el Sistema RePO',
-        });
-      } else {
-        Swal.fire({
-          icon: 'error',
-          title: 'Un error ha ocurrido',
-          text: jsonData.msg,
-        });
-      }
-    } catch (error) {
+    const usuario = String(this.form.value.usuario ?? '').trim();
+
+    const contrasenia = String(this.form.value.contrasenia ?? '');
+
+    if (!usuario || !contrasenia) {
       Swal.fire({
-        title: 'Oops...',
-        icon: 'error',
-        text: 'Un error ha ocurrido',
+        icon: 'warning',
+
+        title: 'Datos incompletos',
+
+        text: 'Ingrese su usuario y contraseña de Policía Digital.',
       });
+
+      return;
+    }
+
+    this.cargando = true;
+
+    try {
+      const response: LoginResponse = await lastValueFrom(
+        this.authService.login(
+          usuario,
+
+          contrasenia,
+        ),
+      );
+
+      // AuthService ya guardó el JWT y los datos
+      // de sesión correspondientes.
+
+      const Toast = Swal.mixin({
+        toast: true,
+
+        position: 'top-end',
+
+        showConfirmButton: false,
+
+        timer: 3000,
+      });
+
+      Toast.fire({
+        icon: 'success',
+
+        title: 'Bienvenido Sr/a: ' + response.apellido,
+      });
+
+      // Eliminar contraseña del formulario.
+
+      this.form.get('contrasenia')?.reset('');
+
+      // Redireccionar al panel principal.
+
+      await this.router.navigate(
+        ['/pages/principal'],
+
+        {
+          replaceUrl: true,
+        },
+      );
+    } catch (error) {
+      this.authService.limpiarSesion();
+
+      this.manejarError(error);
+    } finally {
+      this.cargando = false;
     }
   }
 
-  // login a la base de datos del sistema
-  async login2() {
-    //this.id = 3908;
-    try {
-      let data$ = this.wsdlUsuario.getId(this.id);
-      const result = await lastValueFrom(data$);
-      const Json = JSON.parse(JSON.stringify(result));
+  // ======================================================
+  // MANEJO DE ERRORES DE AUTENTICACION
+  // ======================================================
 
-      if (Json.code == 200) {
-        this.item = Json.dato;
-       // console.log("login 2", this.item)
-        if (!this.item.baja && this.item.activo) {
-          this.datosPersonal = {
-            apellido: this.item.apellido,
-            nombre: this.item.nombre,
-            rol: this.item.rol
-          };
+  private manejarError(error: any): void {
+    if (!(error instanceof HttpErrorResponse)) {
+      Swal.fire({
+        icon: 'error',
 
-          const Toast = Swal.mixin({
-            toast: true,
-            position: 'top-end',
-            showConfirmButton: false,
-            timer: 3000,
-          });
-          Toast.fire({
-            icon: 'success',
-            title: 'Bienvenido Sr/a: ' + this.item.apellido,
-          });
+        title: 'Oops...',
 
-          // guardar en local storage
-          Utils.setSession('personal', JSON.stringify(this.datosPersonal));
-          Utils.setSession('user', JSON.stringify(this.item.idUsuario));
+        text: 'No fue posible iniciar sesión. ' + 'Vuelva a intentarlo.',
+      });
 
-          // redirección a la pagina principal
-          this.router.navigate(['/pages/principal']);
-        } else {
-          Swal.fire({
-            icon: 'warning',
-            title: 'Alerta...',
-            text: 'Usuario dado de baja, contáctese con el administrador del sistema!',
-          });
-        }
-      } else if (Json.code == 401) {
-        Swal.fire(
-          'Usuario no habilitado',
-          'Por favor contáctese con el administrador del sistema para generar su usuario',
-          'info'
-        );
-      } else {
-        Swal.fire('Oops...', Json.msg, 'error');
-      }
-    } catch (error) {
-      Swal.fire('Oops...', 'Algo salio mal vuelva a intentar ', 'error');
+      return;
+    }
+
+    switch (error.status) {
+      // ==================================================
+      // SIN CONEXION
+      // ==================================================
+
+      case 0:
+        Swal.fire({
+          icon: 'error',
+
+          title: 'Error de conexión',
+
+          text:
+            'No fue posible establecer comunicación ' +
+            'con el servidor del Sistema Gestión DTI.',
+        });
+
+        break;
+
+      // ==================================================
+      // SOLICITUD INCORRECTA
+      // ==================================================
+
+      case 400:
+        Swal.fire({
+          icon: 'warning',
+
+          title: 'Datos incorrectos',
+
+          text: 'Verifique los datos ingresados ' + 'y vuelva a intentarlo.',
+        });
+
+        break;
+
+      // ==================================================
+      // CREDENCIALES INCORRECTAS
+      // ==================================================
+
+      case 401:
+        Swal.fire({
+          icon: 'error',
+
+          title: 'Credenciales incorrectas',
+
+          text:
+            'El usuario o la contraseña de Policía ' +
+            'Digital no son válidos.',
+        });
+
+        break;
+
+      // ==================================================
+      // USUARIO NO HABILITADO
+      // ==================================================
+
+      case 403:
+        Swal.fire({
+          icon: 'warning',
+
+          title: 'Usuario no habilitado',
+
+          text:
+            'No posee autorización para ingresar al ' +
+            'Sistema Gestión DTI. Contáctese con ' +
+            'el administrador del sistema.',
+        });
+
+        break;
+
+      // ==================================================
+      // ERROR INTERNO
+      // ==================================================
+
+      case 500:
+        Swal.fire({
+          icon: 'error',
+
+          title: 'Error del servidor',
+
+          text:
+            'Ocurrió un error interno al procesar ' +
+            'la autenticación. Vuelva a intentarlo.',
+        });
+
+        break;
+
+      // ==================================================
+      // ERROR DE RESPUESTA REPO
+      // ==================================================
+
+      case 502:
+        Swal.fire({
+          icon: 'error',
+
+          title: 'Error de autenticación',
+
+          text:
+            'No se recibió una respuesta válida ' +
+            'del servicio de Policía Digital.',
+        });
+
+        break;
+
+      // ==================================================
+      // SERVICIO NO DISPONIBLE
+      // ==================================================
+
+      case 503:
+        Swal.fire({
+          icon: 'warning',
+
+          title: 'Servicio no disponible',
+
+          text:
+            'El servicio de autenticación no se ' +
+            'encuentra disponible temporalmente.',
+        });
+
+        break;
+
+      // ==================================================
+      // TIEMPO DE ESPERA AGOTADO
+      // ==================================================
+
+      case 504:
+        Swal.fire({
+          icon: 'warning',
+
+          title: 'Tiempo de espera agotado',
+
+          text:
+            'El servicio de Policía Digital demoró ' +
+            'demasiado en responder. Intente nuevamente.',
+        });
+
+        break;
+
+      // ==================================================
+      // OTROS ERRORES
+      // ==================================================
+
+      default:
+        Swal.fire({
+          icon: 'error',
+
+          title: 'Oops...',
+
+          text: 'No fue posible iniciar sesión. ' + 'Vuelva a intentarlo.',
+        });
+
+        break;
     }
   }
 }

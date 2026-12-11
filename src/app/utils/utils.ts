@@ -1,33 +1,70 @@
-import { HttpHeaders } from "@angular/common/http";
-import Swal, { SweetAlertIcon } from "sweetalert2";
+import { HttpHeaders } from '@angular/common/http';
+import Swal, { SweetAlertIcon } from 'sweetalert2';
 
 export class Utils {
-    public static US = '';
+  public static US = '';
+
   public static TK = '';
 
-  public static setSession(key: string, data: string) {
+  // ======================================================
+  // GUARDAR SESION
+  // ======================================================
+
+  public static setSession(key: string, data: string): void {
     sessionStorage.setItem('estaLogueado', '1');
+
     sessionStorage.setItem(key, data);
   }
 
-  public static getSession(key: any) {
+  // ======================================================
+  // OBTENER SESION
+  // ======================================================
+
+  public static getSession(key: any): string | null {
     return sessionStorage.getItem(key);
   }
 
-  public static getToken() {
-    return localStorage.getItem('loginAuth');
+  // ======================================================
+  // OBTENER TOKEN JWT
+  // ======================================================
+
+  public static getToken(): string | null {
+    return sessionStorage.getItem('loginAuth');
   }
 
-  public static setToken(token: any) {
-    localStorage.setItem('loginAuth', token);
+  // ======================================================
+  // GUARDAR TOKEN JWT
+  // ======================================================
+
+  public static setToken(token: any): void {
+    if (typeof token === 'string' && token.trim()) {
+      sessionStorage.setItem('loginAuth', token);
+    } else {
+      sessionStorage.removeItem('loginAuth');
+    }
+
+    // Eliminar tokens de la implementación anterior.
+
+    localStorage.removeItem('loginAuth');
   }
 
-  public static clearSession() {
+  // ======================================================
+  // LIMPIAR SESION
+  // ======================================================
+
+  public static clearSession(): void {
     sessionStorage.clear();
+
+    localStorage.removeItem('loginAuth');
   }
 
-  public static getHeader() {
+  // ======================================================
+  // HEADER ORIGINAL PARA SERVICIOS EXTERNOS
+  // ======================================================
+
+  public static getHeader(): HttpHeaders {
     let uid;
+
     try {
       uid = JSON.parse('' + localStorage.getItem(this.US)).token;
     } catch (error) {
@@ -40,85 +77,192 @@ export class Utils {
 
     const header = new HttpHeaders({
       uid: uid,
+
       Authorization: '' + localStorage.getItem(this.TK),
     });
 
     return header;
   }
 
-  public static showToas(msg: string, type: SweetAlertIcon) {
+  // ======================================================
+  // MOSTRAR NOTIFICACIONES
+  // ======================================================
+
+  public static showToas(msg: string, type: SweetAlertIcon): void {
     const Toast = Swal.mixin({
       toast: true,
+
       position: 'top-end',
+
       showConfirmButton: false,
+
       timer: 3000,
+
       timerProgressBar: true,
+
       didOpen: (toast) => {
         toast.addEventListener('mouseenter', Swal.stopTimer);
+
         toast.addEventListener('mouseleave', Swal.resumeTimer);
       },
     });
 
     Toast.fire({
       icon: type,
+
       title: msg,
     });
   }
 
-  static devolucionTE(valor: string) {
+  // ======================================================
+  // DEVOLUCION TIPO ENTREGA
+  // ======================================================
+
+  static devolucionTE(valor: string): string {
     let d = '';
+
     switch (valor) {
       case 'PP':
         d = 'PRESTAMO PROVISORIO';
+
         break;
+
       case 'PC':
         d = 'PROVISION CON CARGO';
+
         break;
+
       case 'SE':
         d = 'ORDEN DE SERVICIO EXTERNO';
+
         break;
+
       case 'RE':
         d = 'ENTREGA POR RELEVAMIENTO';
+
         break;
     }
+
     return d;
   }
+
+  // ======================================================
+  // EXPORTAR TABLA A EXCEL
+  // ======================================================
+
   static exportTableToExcel(tableID: any, filename = '') {
     return new Promise((resolve) => {
       var downloadLink;
+
       var dataType = 'application/vnd.ms-excel';
+
       var navigator: any;
 
       var tableSelect: any = document.getElementById(tableID);
-      //console.log(tableSelect);
+
       var tableHTML = tableSelect.outerHTML.replace(/ /g, '%20');
 
-      // Specify file name
       filename = filename ? filename + '.xlsx' : 'excel_data.xlsx';
 
-      // Create download link element
       downloadLink = document.createElement('a');
 
       document.body.appendChild(downloadLink);
 
-      // Create a link to the file
       downloadLink.href = 'data:' + dataType + ', ' + tableHTML;
 
-      // Setting the file name
       downloadLink.download = filename;
 
-      //triggering the function
       downloadLink.click();
+
       resolve(true);
     });
   }
+
+  // ======================================================
+  // DELAY
+  // ======================================================
+
   static delay(ms: number) {
     return new Promise((resolve) => setTimeout(resolve, ms));
   }
 
-  public static autenticacion() {
+  // ======================================================
+  // DECODIFICAR TOKEN JWT
+  // ======================================================
+
+  private static decodificarToken(token: string): any | null {
     try {
-      return parseInt(sessionStorage.getItem('estaLogueado')!) == 1;
+      const partes = token.split('.');
+
+      if (partes.length !== 3) {
+        return null;
+      }
+
+      let base64 = partes[1].replace(/-/g, '+').replace(/_/g, '/');
+
+      while (base64.length % 4 !== 0) {
+        base64 += '=';
+      }
+
+      const contenido = window.atob(base64);
+
+      const bytes = Uint8Array.from(
+        contenido,
+
+        (caracter) => caracter.charCodeAt(0),
+      );
+
+      const json = new TextDecoder('utf-8').decode(bytes);
+
+      const payload = JSON.parse(json);
+
+      if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+        return null;
+      }
+
+      return payload;
+    } catch {
+      return null;
+    }
+  }
+
+  // ======================================================
+  // VERIFICAR EXPIRACION DEL TOKEN
+  // ======================================================
+
+  public static tokenExpirado(): boolean {
+    const token = this.getToken();
+
+    if (!token) {
+      return true;
+    }
+
+    const payload = this.decodificarToken(token);
+
+    if (
+      !payload ||
+      typeof payload.exp !== 'number' ||
+      !Number.isFinite(payload.exp)
+    ) {
+      return true;
+    }
+
+    return Date.now() >= payload.exp * 1000;
+  }
+
+  // ======================================================
+  // VERIFICAR AUTENTICACION
+  // ======================================================
+
+  public static autenticacion(): boolean {
+    try {
+      const token = this.getToken();
+
+      if (!token) {
+        return false;
+      }
+
+      return !this.tokenExpirado();
     } catch (error) {
       return false;
     }

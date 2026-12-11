@@ -1,8 +1,6 @@
-import { BrowserModule } from '@angular/platform-browser';
 import { PagesComponent } from './pages.component';
 import { PagesRoutingModule } from './pages.routing.module';
 import { NgModule } from '@angular/core';
-import { HttpClientModule } from '@angular/common/http';
 import { FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { LstUsuariosComponent } from './lst/lst-usuarios/lst-usuarios.component';
 import { FilUsuariosComponent } from './filtros/fil-usuarios/fil-usuarios.component';
@@ -153,17 +151,23 @@ import { AbmDetalleLicenciasComponent } from './frm-abm/abm-detalle-licencias/ab
     LstPersonalDtiComponent,
     BusquedaPersonaDtiComponent,
     AbmLicenciasComponent,
-    AbmDetalleLicenciasComponent
+    AbmDetalleLicenciasComponent,
   ],
+
   imports: [
     CommonModule,
+
     PagesRoutingModule,
+
     FormsModule,
-    HttpClientModule,
+
     ReactiveFormsModule,
-    AutocompleteLibModule, // 👈 acá
+
+    AutocompleteLibModule,
   ],
+
   providers: [],
+
   bootstrap: [PagesComponent],
 })
 export class PagesModule {}

@@ -1,29 +1,49 @@
 import { NgModule } from '@angular/core';
+
 import { BrowserModule } from '@angular/platform-browser';
-import { AppRoutingModule } from './app-routing.module';
-import { AppComponent } from './app.component';
+
 import { FormsModule, ReactiveFormsModule } from '@angular/forms';
-import { PagesModule } from './pages/pages.module';
-import { CommonModule, HashLocationStrategy, LocationStrategy } from '@angular/common';
-import { HttpClientModule } from '@angular/common/http';
+
+import { HttpClientModule, HTTP_INTERCEPTORS } from '@angular/common/http';
+
+import { LocationStrategy, HashLocationStrategy } from '@angular/common';
+
+import { AppRoutingModule } from './app-routing.module';
+
+import { AppComponent } from './app.component';
+
 import { LoginComponent } from './login/login.component';
 
+import { AuthInterceptor } from './auth/auth.interceptor';
+
 @NgModule({
-  declarations: [
-    AppComponent,
-    LoginComponent
-  ],
+  declarations: [AppComponent, LoginComponent],
+
   imports: [
     BrowserModule,
+
     AppRoutingModule,
+
     FormsModule,
-    PagesModule,
-    HttpClientModule,
+
     ReactiveFormsModule,
+
+    HttpClientModule,
   ],
+
   providers: [
-    { provide: LocationStrategy, useClass: HashLocationStrategy }
+    {
+      provide: LocationStrategy,
+      useClass: HashLocationStrategy,
+    },
+
+    {
+      provide: HTTP_INTERCEPTORS,
+      useClass: AuthInterceptor,
+      multi: true,
+    },
   ],
-  bootstrap: [AppComponent]
+
+  bootstrap: [AppComponent],
 })
-export class AppModule { }
+export class AppModule {}
