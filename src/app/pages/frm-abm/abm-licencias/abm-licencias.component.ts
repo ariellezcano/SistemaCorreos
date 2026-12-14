@@ -97,10 +97,11 @@ export class AbmLicenciasComponent implements OnInit {
       );
 
       const result = JSON.parse(JSON.stringify(re));
-
+console.log("licencia", result.data)
       if (result.code === '200') {
         this.licencias = result.data ?? [];
 
+        
         this.totalRegistros = result.totalRegistros ?? 0;
 
         this.totalPaginas = result.totalPaginas ?? 0;

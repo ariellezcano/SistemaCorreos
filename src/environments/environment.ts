@@ -3,6 +3,7 @@ export const environment = {
 
   // API SISTEMA GESTION DTI - DESARROLLO
 
+  // Desarrollo HTTPS - Base de datos local y real
   URL: 'https://localhost:7117/api/',
 
   // API PERSONAS

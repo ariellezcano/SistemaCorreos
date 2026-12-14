@@ -44,6 +44,7 @@
   </div>
 
   <!-- RESUMEN LICENCIA -->
+  <!-- RESUMEN LICENCIA -->
   <div class="row mb-3" *ngIf="licencia">
     <!-- TOTAL -->
     <div class="col-md-4 mb-2">
@@ -80,6 +81,13 @@
           <h3 class="mb-0">
             {{ licencia.diasDisponibles ?? licencia.totalDias }}
           </h3>
+
+          <div
+            *ngIf="licencia.diasViajeDisponibles > 0"
+            class="text-success fw-bold mt-1"
+          >
+            + {{ licencia.diasViajeDisponibles }} de viaje
+          </div>
         </div>
       </div>
     </div>

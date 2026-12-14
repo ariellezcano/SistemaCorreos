@@ -275,43 +275,17 @@
 
               <!-- DISPONIBLES -->
               <td class="text-center">
-                {{ licencia.diasDisponibles ?? licencia.totalDias }}
+                <span class="fw-bold">
+                  {{ licencia.diasDisponibles ?? licencia.totalDias }}
+                </span>
+
+                <span
+                  *ngIf="licencia.diasViajeDisponibles > 0"
+                  class="text-success fw-bold ms-1"
+                >
+                  + {{ licencia.diasViajeDisponibles }} de viaje
+                </span>
               </td>
-
-              <!-- ESTADO -->
-              <!-- <td class="text-center">
-                <span
-                  class="badge bg-success"
-                  *ngIf="licencia.estado === 'ACTIVA'"
-                >
-                  ACTIVA
-                </span>
-
-                <span
-                  class="badge bg-secondary"
-                  *ngIf="licencia.estado === 'CERRADA'"
-                >
-                  CERRADA
-                </span>
-
-                <span
-                  class="badge bg-danger"
-                  *ngIf="licencia.estado === 'ANULADA'"
-                >
-                  ANULADA
-                </span>
-
-                <span
-                  class="badge bg-warning text-dark"
-                  *ngIf="
-                    licencia.estado !== 'ACTIVA' &&
-                    licencia.estado !== 'CERRADA' &&
-                    licencia.estado !== 'ANULADA'
-                  "
-                >
-                  {{ licencia.estado }}
-                </span>
-              </td> -->
 
               <!-- ACCIONES -->
               <td class="text-center">
