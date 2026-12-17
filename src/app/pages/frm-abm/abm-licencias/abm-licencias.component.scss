@@ -108,6 +108,33 @@ h4 {
   color: #8b949e;
 }
 
+.form-control:disabled,
+.form-select:disabled {
+  background-color: #e9ecef;
+  color: #6c757d;
+  cursor: not-allowed;
+}
+
+.form-control.is-invalid {
+  border-color: #dc3545;
+}
+
+.form-control.is-invalid:focus {
+  border-color: #dc3545;
+  box-shadow: 0 0 0 0.2rem rgba(220, 53, 69, 0.15);
+}
+
+.invalid-feedback {
+  font-size: 0.78rem;
+  font-weight: 500;
+}
+
+.campo-lectura {
+  background-color: #f1f5f9;
+  color: #495057;
+  font-weight: 600;
+}
+
 /* ==========================================
    BUSCADOR
    ========================================== */
@@ -181,6 +208,67 @@ h4 {
 }
 
 /* ==========================================
+   CONFIGURACION DE LA LICENCIA
+   ========================================== */
+
+.configuracion-licencia {
+  padding: 1rem 1.15rem;
+
+  border: 1px solid #cbd5e1;
+  border-left: 4px solid #0d6efd;
+  border-radius: 0.5rem;
+
+  background-color: #f8fafc;
+}
+
+.configuracion-titulo {
+  margin-bottom: 0.85rem;
+
+  color: #334155;
+
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.configuracion-titulo i {
+  color: #0d6efd;
+}
+
+.configuracion-item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.35rem;
+
+  min-height: 52px;
+}
+
+.configuracion-label {
+  color: #64748b;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.configuracion-valor {
+  color: #212529;
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+
+.configuracion-item .badge {
+  min-width: 55px;
+}
+
+/* ==========================================
+   ALERTAS
+   ========================================== */
+
+.alert {
+  border-radius: 0.45rem;
+  font-size: 0.85rem;
+}
+
+/* ==========================================
    TABLA
    ========================================== */
 
@@ -241,6 +329,31 @@ h4 {
 }
 
 /* ==========================================
+   TIPO Y MOTIVO DE LICENCIA
+   ========================================== */
+
+.tipo-licencia-texto {
+  display: inline-block;
+
+  min-width: 110px;
+
+  color: #495057;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.badge-motivo {
+  display: inline-block;
+
+  max-width: 240px;
+
+  line-height: 1.4;
+  white-space: normal;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+/* ==========================================
    BADGES
    ========================================== */
 
@@ -268,6 +381,20 @@ h4 {
 .badge.bg-info {
   background-color: #0dcaf0 !important;
   color: #073b4c !important;
+}
+
+/* ESPECIAL */
+
+.badge.badge-especial {
+  background-color: #6f42c1 !important;
+  color: #ffffff !important;
+}
+
+/* EXTRAORDINARIA */
+
+.badge.badge-extraordinaria {
+  background-color: #fd7e14 !important;
+  color: #212529 !important;
 }
 
 /* ACTIVA */
@@ -393,6 +520,27 @@ h4 {
   row-gap: 0.15rem;
 }
 
+fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+/* ==========================================
+   AVISO DE VIAJE
+   ========================================== */
+
+.form-switch .form-check-input {
+  cursor: pointer;
+}
+
+.form-check-label {
+  color: #495057;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
 /* ==========================================
    BOTON CERRAR
    ========================================== */
@@ -507,24 +655,27 @@ tbody td[colspan] {
     padding: 0.85rem 1rem;
   }
 
-  /* Cabecera */
-
   .d-flex.justify-content-between.align-items-center.mb-3 {
     gap: 10px;
   }
 
-  /* Tabla con scroll horizontal */
-
   .table {
-    min-width: 800px;
+    min-width: 1050px;
   }
-
-  /* Pie / paginacion */
 
   .card-body > .d-flex.justify-content-between {
     flex-direction: column;
     align-items: flex-start !important;
     gap: 12px;
+  }
+
+  .configuracion-licencia {
+    padding: 0.85rem;
+  }
+
+  .configuracion-item {
+    min-height: auto;
+    margin-bottom: 0.5rem;
   }
 }
 
@@ -566,5 +717,17 @@ tbody td[colspan] {
   .page-link {
     min-width: 32px;
     padding: 0.3rem 0.45rem;
+  }
+
+  .configuracion-titulo {
+    font-size: 0.8rem;
+  }
+
+  .configuracion-valor {
+    font-size: 0.875rem;
+  }
+
+  .pagination {
+    flex-wrap: wrap;
   }
 }

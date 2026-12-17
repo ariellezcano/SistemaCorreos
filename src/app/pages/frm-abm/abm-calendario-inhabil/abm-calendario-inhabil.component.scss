@@ -1,0 +1,183 @@
+/* ==========================================
+   ABM CALENDARIO INHABIL
+   ========================================== */
+
+:host {
+  display: block;
+}
+
+.container-fluid {
+  padding: 1rem 1.25rem;
+}
+
+h4 {
+  margin-bottom: 0.2rem;
+  color: #212529;
+  font-size: 1.4rem;
+  font-weight: 700;
+}
+
+/* ==========================================
+   CARDS
+   ========================================== */
+
+.card {
+  overflow: hidden;
+  border: 1px solid #dee2e6;
+  border-radius: 0.75rem;
+  background: #fff;
+}
+
+.card-header {
+  padding: 1rem 1.25rem;
+  background: #f1f5f9;
+  border-bottom: 1px solid #dee2e6;
+  font-size: 0.95rem;
+}
+
+.card-body {
+  padding: 1.25rem;
+}
+
+/* ==========================================
+   FORMULARIO
+   ========================================== */
+
+.form-label {
+  margin-bottom: 0.4rem;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: #343a40;
+}
+
+.form-control,
+.form-select {
+  min-height: 40px;
+  border-color: #bfc5cb;
+  border-radius: 0.45rem;
+  font-size: 0.9rem;
+}
+
+.form-control:focus,
+.form-select:focus {
+  border-color: #0d6efd;
+  box-shadow: 0 0 0 0.2rem rgba(13, 110, 253, 0.18);
+}
+
+/* ==========================================
+   BOTONES
+   ========================================== */
+
+.btn {
+  border-radius: 0.45rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.btn-primary {
+  box-shadow: 0 2px 6px rgba(13, 110, 253, 0.2);
+}
+
+/* ==========================================
+   TABLA
+   ========================================== */
+
+.table-responsive {
+  border-radius: 0.5rem;
+}
+
+.table {
+  margin-bottom: 0;
+  color: #343a40;
+}
+
+.table thead th {
+  background: #212529;
+  color: #fff;
+  padding: 0.85rem 0.75rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.table tbody td {
+  padding: 0.8rem 0.75rem;
+  border-color: #e2e6ea;
+  font-size: 0.875rem;
+  vertical-align: middle;
+}
+
+.table-hover tbody tr:hover {
+  background-color: #eaf3ff;
+}
+
+.fecha {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ==========================================
+   BADGES
+   ========================================== */
+
+.badge {
+  min-width: 80px;
+  padding: 0.45rem 0.7rem;
+  border-radius: 50rem;
+  font-size: 0.7rem;
+}
+
+.registro-anulado {
+  opacity: 0.65;
+}
+
+/* ==========================================
+   ACCIONES
+   ========================================== */
+
+.btn-group {
+  gap: 0.3rem;
+}
+
+.btn-group .btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 0.4rem !important;
+}
+
+/* ==========================================
+   PAGINACION
+   ========================================== */
+
+.pagination {
+  gap: 0.2rem;
+}
+
+.page-link {
+  border-radius: 0.4rem !important;
+  font-size: 0.8rem;
+}
+
+/* ==========================================
+   RESPONSIVE
+   ========================================== */
+
+@media (max-width: 768px) {
+  .container-fluid {
+    padding: 0.75rem;
+  }
+
+  .card-body {
+    padding: 1rem;
+  }
+
+  h4 {
+    font-size: 1.2rem;
+  }
+
+  .table {
+    min-width: 640px;
+  }
+}

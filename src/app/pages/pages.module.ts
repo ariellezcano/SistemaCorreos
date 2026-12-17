@@ -76,6 +76,7 @@ import { LstPersonalDtiComponent } from './lst/lst-personal-dti/lst-personal-dti
 import { BusquedaPersonaDtiComponent } from './componentes/busqueda-persona-dti/busqueda-persona-dti.component';
 import { AbmLicenciasComponent } from './frm-abm/abm-licencias/abm-licencias.component';
 import { AbmDetalleLicenciasComponent } from './frm-abm/abm-detalle-licencias/abm-detalle-licencias.component';
+import { AbmCalendarioInhabilComponent } from './frm-abm/abm-calendario-inhabil/abm-calendario-inhabil.component';
 
 @NgModule({
   declarations: [
@@ -152,6 +153,7 @@ import { AbmDetalleLicenciasComponent } from './frm-abm/abm-detalle-licencias/ab
     BusquedaPersonaDtiComponent,
     AbmLicenciasComponent,
     AbmDetalleLicenciasComponent,
+    AbmCalendarioInhabilComponent
   ],
 
   imports: [

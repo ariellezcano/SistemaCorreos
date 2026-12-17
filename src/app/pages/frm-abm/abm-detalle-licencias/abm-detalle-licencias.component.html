@@ -1,10 +1,12 @@
 <div class="container-fluid mt-3">
-  <!-- CABECERA -->
+  <!-- ==========================================
+       CABECERA
+       ========================================== -->
+
   <div class="d-flex justify-content-between align-items-center mb-3">
     <div>
-      <h4 class="mb-1">Detalle de Licencia</h4>
+      <h4 class="mb-1">Detalle de licencia</h4>
 
-      <!-- PERSONAL -->
       <div *ngIf="licencia" class="datos-personal">
         <i class="bi bi-person-badge me-1"></i>
 
@@ -14,12 +16,10 @@
         </strong>
 
         <span class="text-muted ms-2">
-          DNI:
-          <b>{{ licencia.dniPersonal }}</b>
+          DNI: <b>{{ licencia.dniPersonal }}</b>
         </span>
       </div>
 
-      <!-- LICENCIA -->
       <small class="text-muted" *ngIf="licencia">
         Expediente:
         <b>{{ licencia.nroExpte || "-" }}</b>
@@ -27,7 +27,14 @@
         <span class="mx-1">·</span>
 
         Tipo:
-        <b>{{ licencia.tipoLicencia }}</b>
+        <b>{{ licencia.descripcionTipoLicencia || "-" }}</b>
+
+        <span class="mx-1">·</span>
+
+        Motivo:
+        <b>
+          {{ licencia.descripcionMotivoLicencia || licencia.tipoLicencia }}
+        </b>
 
         <span class="mx-1">·</span>
 
@@ -36,21 +43,28 @@
       </small>
     </div>
 
-    <button type="button" class="btn btn-secondary" (click)="volver()">
+    <button
+      type="button"
+      class="btn btn-secondary"
+      (click)="volver()"
+      [disabled]="procesando"
+    >
       <i class="bi bi-arrow-left"></i>
-
       Volver
     </button>
   </div>
 
-  <!-- RESUMEN LICENCIA -->
-  <!-- RESUMEN LICENCIA -->
+  <!-- ==========================================
+       RESUMEN DE LICENCIA
+       ========================================== -->
+
   <div class="row mb-3" *ngIf="licencia">
-    <!-- TOTAL -->
+    <!-- TOTAL DIAS OTORGADOS -->
+
     <div class="col-md-4 mb-2">
       <div class="card shadow-sm resumen-card">
         <div class="card-body text-center">
-          <small class="text-muted"> Total días </small>
+          <small class="text-muted"> Total días otorgados </small>
 
           <h3 class="mb-0">
             {{ licencia.totalDias }}
@@ -59,7 +73,8 @@
       </div>
     </div>
 
-    <!-- UTILIZADOS -->
+    <!-- DIAS UTILIZADOS -->
+
     <div class="col-md-4 mb-2">
       <div class="card shadow-sm resumen-card">
         <div class="card-body text-center">
@@ -72,148 +87,265 @@
       </div>
     </div>
 
-    <!-- DISPONIBLES -->
+    <!-- DIAS DISPONIBLES -->
+
     <div class="col-md-4 mb-2">
       <div class="card shadow-sm resumen-card">
         <div class="card-body text-center">
           <small class="text-muted"> Días disponibles </small>
 
           <h3 class="mb-0">
-            {{ licencia.diasDisponibles ?? licencia.totalDias }}
+            {{ saldoTotal }}
           </h3>
 
-          <div
-            *ngIf="licencia.diasViajeDisponibles > 0"
-            class="text-success fw-bold mt-1"
-          >
-            + {{ licencia.diasViajeDisponibles }} de viaje
+          <div class="text-success fw-bold mt-1" *ngIf="saldoViaje > 0">
+            {{ saldoOrdinario }} ordinarios + {{ saldoViaje }} de viaje
           </div>
         </div>
       </div>
     </div>
   </div>
 
-  <!-- NUEVO / FRACCIONAMIENTO -->
-  <div class="card shadow-sm mb-3">
+  <!-- ==========================================
+       NUEVO PERIODO
+       ========================================== -->
+
+  <div class="card shadow-sm mb-3" *ngIf="licencia">
     <div class="card-body">
       <div class="d-flex justify-content-between align-items-center">
         <div>
           <strong>
-            {{
-              licencia?.tipoLicencia === "INVIERNO"
-                ? "Período de licencia"
-                : "Fraccionamientos"
-            }}
+            {{ permiteFraccionar ? "Fraccionamientos" : "Período de licencia" }}
           </strong>
 
           <div class="text-muted small">
+            Cómputo:
             {{
-              licencia?.tipoLicencia === "INVIERNO"
-                ? "La licencia de invierno se utiliza en un único período de días corridos."
-                : "Registre los períodos utilizados de la licencia."
+              tipoComputo === "HABILES"
+                ? "HÁBILES"
+                : tipoComputo || "NO CONFIGURADO"
+            }}.
+
+            {{
+              permiteFraccionar
+                ? "Permite utilizar el saldo en varios períodos."
+                : "Debe utilizarse en un único período."
             }}
+          </div>
+
+          <div *ngIf="esAnual" class="text-muted small">
+            Aviso de viaje:
+            {{ licencia.avisoViaje ? "Sí" : "No" }}
           </div>
         </div>
 
-        <!-- INVIERNO: mostrar solo si todavía no tiene detalle -->
-        <!-- ANUAL: mostrar siempre -->
         <button
           type="button"
           class="btn btn-primary"
           (click)="nuevo()"
-          *ngIf="licencia?.tipoLicencia !== 'INVIERNO' || detalles.length === 0"
+          *ngIf="permiteFraccionar || totalRegistros === 0"
+          [disabled]="!puedeRegistrar"
         >
           <i class="bi bi-plus-circle"></i>
 
           {{
-            licencia?.tipoLicencia === "INVIERNO"
-              ? "Registrar período"
-              : "Nuevo fraccionamiento"
+            permiteFraccionar ? "Nuevo fraccionamiento" : "Registrar período"
           }}
         </button>
       </div>
     </div>
   </div>
-  <!-- FORMULARIO -->
+
+  <!-- ==========================================
+       FORMULARIO
+       ========================================== -->
+
   <div class="card shadow-sm mb-3" *ngIf="mostrarFormulario">
     <div class="card-header bg-light">
       <strong>
-        {{ editando ? "Editar fraccionamiento" : "Nuevo fraccionamiento" }}
+        {{ editando ? "Editar" : "Nuevo" }}
+
+        {{ permiteFraccionar ? "fraccionamiento" : "período de licencia" }}
       </strong>
     </div>
 
     <div class="card-body">
-      <div class="row">
-        <!-- FECHA NOTIFICACION -->
-        <div class="col-md-3 mb-3">
-          <label class="form-label"> Fecha notificación * </label>
+      <fieldset [disabled]="ocupado">
+        <div class="row">
+          <!-- FECHA NOTIFICACION -->
 
-          <input
-            type="date"
-            class="form-control"
-            [(ngModel)]="item.fechaNotificacion"
-            name="fechaNotificacion"
-          />
+          <div class="col-md-3 mb-3">
+            <label class="form-label" for="fechaNotificacion">
+              Fecha notificación *
+            </label>
+
+            <input
+              type="date"
+              class="form-control"
+              id="fechaNotificacion"
+              name="fechaNotificacion"
+              [ngModel]="item.fechaNotificacion"
+              (ngModelChange)="cambiarFechaNotificacion($event)"
+            />
+          </div>
+
+          <!-- DIAS SACADOS -->
+
+          <div class="col-md-2 mb-3">
+            <label class="form-label" for="diasSacados"> Días * </label>
+
+            <input
+              type="number"
+              class="form-control"
+              id="diasSacados"
+              name="diasSacados"
+              [ngModel]="item.diasSacados"
+              (ngModelChange)="cambiarDiasSacados($event)"
+              min="1"
+              step="1"
+              [attr.max]="maximoDiasFormulario"
+              [readonly]="!permiteFraccionar"
+            />
+
+            <small class="text-muted d-block">
+              Máximo: {{ maximoDiasFormulario }}
+            </small>
+          </div>
+
+          <!-- DIAS VIAJE -->
+
+          <div class="col-md-2 mb-3" *ngIf="esAnual">
+            <label class="form-label" for="diasViaje"> Días de viaje </label>
+
+            <select
+              class="form-select"
+              id="diasViaje"
+              name="diasViaje"
+              [ngModel]="item.diasViaje"
+              (ngModelChange)="cambiarDiasViaje($event)"
+              [disabled]="!puedeUsarViaje && item.diasViaje === 0"
+            >
+              <option [ngValue]="0">0</option>
+
+              <option [ngValue]="2" [disabled]="!puedeUsarViaje">2</option>
+            </select>
+
+            <small class="text-muted d-block" *ngIf="!puedeUsarViaje">
+              No disponibles
+            </small>
+          </div>
+
+          <!-- FECHA FINALIZACION AUTOMATICA -->
+
+          <div class="col-md-3 mb-3">
+            <label class="form-label" for="fechaFinalizacion">
+              Fecha finalización
+            </label>
+
+            <div class="input-group">
+              <input
+                type="date"
+                class="form-control"
+                id="fechaFinalizacion"
+                name="fechaFinalizacion"
+                [ngModel]="item.fechaFinalizacion"
+                readonly
+              />
+
+              <button
+                class="btn btn-outline-secondary"
+                type="button"
+                title="Recalcular fecha"
+                aria-label="Recalcular fecha"
+                [disabled]="calculandoFecha || ocupado || !computoConocido"
+                (click)="calcularFechaFinalizacion()"
+              >
+                <i class="bi bi-arrow-clockwise" *ngIf="!calculandoFecha"></i>
+
+                <span
+                  *ngIf="calculandoFecha"
+                  class="spinner-border spinner-border-sm"
+                  aria-hidden="true"
+                ></span>
+              </button>
+            </div>
+
+            <small class="text-muted d-block"> Último día de licencia </small>
+
+            <small
+              *ngIf="calculandoFecha"
+              class="text-primary d-block"
+              role="status"
+            >
+              Calculando fecha...
+            </small>
+          </div>
         </div>
 
-        <!-- DIAS SACADOS -->
-        <div class="col-md-2 mb-3">
-          <label class="form-label"> Días * </label>
+        <!-- INFORMACION DIAS HABILES -->
 
-          <input
-            type="number"
-            class="form-control"
-            [(ngModel)]="item.diasSacados"
-            name="diasSacados"
-            min="1"
-            [readonly]="licencia?.tipoLicencia === 'INVIERNO'"
-          />
+        <div
+          class="alert alert-info py-2 small"
+          *ngIf="tipoComputo === 'HABILES'"
+        >
+          El cálculo excluye sábados, domingos y días inhábiles activos del
+          calendario.
         </div>
 
-        <!-- DIAS VIAJE -->
-        <div class="col-md-2 mb-3">
-          <label class="form-label"> Días viaje </label>
+        <!-- ERROR DE CALCULO -->
 
-          <select
-            class="form-select"
-            [(ngModel)]="item.diasViaje"
-            name="diasViaje"
-            [disabled]="licencia?.tipoLicencia === 'INVIERNO'"
-          >
-            <option [ngValue]="0">0</option>
-            <option [ngValue]="2">2</option>
-          </select>
+        <div
+          class="alert alert-danger py-2 small"
+          *ngIf="errorCalculo"
+          role="alert"
+        >
+          {{ errorCalculo }}
         </div>
+      </fieldset>
 
-        <!-- FECHA FINALIZACION -->
-        <div class="col-md-3 mb-3">
-          <label class="form-label"> Fecha finalización </label>
+      <!-- BOTONES -->
 
-          <input
-            type="date"
-            class="form-control"
-            [(ngModel)]="item.fechaFinalizacion"
-            name="fechaFinalizacion"
-          />
-        </div>
-      </div>
-
-      <!-- BOTONES FORMULARIO -->
       <div class="d-flex justify-content-end gap-2">
-        <button type="button" class="btn btn-secondary" (click)="cancelar()">
+        <button
+          type="button"
+          class="btn btn-secondary"
+          (click)="cancelar()"
+          [disabled]="procesando"
+        >
           Cancelar
         </button>
 
-        <button type="button" class="btn btn-primary" (click)="guardar()">
-          <i class="bi bi-save"></i>
+        <button
+          type="button"
+          class="btn btn-primary"
+          (click)="guardar()"
+          [disabled]="
+            ocupado ||
+            calculandoFecha ||
+            !item.fechaFinalizacion ||
+            !!errorCalculo
+          "
+        >
+          <span
+            class="spinner-border spinner-border-sm me-1"
+            *ngIf="procesando"
+            role="status"
+          ></span>
 
-          {{ editando ? "Actualizar" : "Guardar" }}
+          <i class="bi bi-save" *ngIf="!procesando"></i>
+
+          {{
+            procesando ? "Procesando..." : editando ? "Actualizar" : "Guardar"
+          }}
         </button>
       </div>
     </div>
   </div>
 
-  <!-- LISTADO -->
+  <!-- ==========================================
+       LISTADO DE FRACCIONAMIENTOS
+       ========================================== -->
+
   <div class="card shadow-sm">
     <div class="card-body">
       <div class="table-responsive">
@@ -237,82 +369,81 @@
           <tbody>
             <tr *ngFor="let detalle of detalles">
               <!-- FECHA NOTIFICACION -->
+
               <td>
-                {{ detalle.fechaNotificacion | date: "dd/MM/yyyy" }}
+                {{ formatearFecha(detalle.fechaNotificacion) }}
               </td>
 
-              <!-- DIAS -->
+              <!-- DIAS SACADOS -->
+
               <td class="text-center">
                 {{ detalle.diasSacados }}
               </td>
 
-              <!-- VIAJE -->
+              <!-- DIAS VIAJE -->
+
               <td class="text-center">
                 <span
-                  *ngIf="detalle.diasViaje > 0"
+                  *ngIf="detalle.diasViaje > 0; else sinViaje"
                   class="badge bg-info text-dark"
                 >
                   {{ detalle.diasViaje }}
                 </span>
 
-                <span *ngIf="detalle.diasViaje === 0" class="text-muted">
-                  -
-                </span>
+                <ng-template #sinViaje>
+                  <span class="text-muted"> - </span>
+                </ng-template>
               </td>
 
-              <!-- FINALIZACION -->
+              <!-- FECHA FINALIZACION -->
+
               <td>
-                <span *ngIf="detalle.fechaFinalizacion">
-                  {{ detalle.fechaFinalizacion | date: "dd/MM/yyyy" }}
-                </span>
-
-                <span *ngIf="!detalle.fechaFinalizacion" class="text-muted">
-                  -
-                </span>
+                {{ formatearFecha(detalle.fechaFinalizacion) }}
               </td>
 
               <!-- ESTADO -->
-              <!-- ESTADO -->
+
               <td class="text-center">
                 <span
-                  class="badge bg-warning text-dark"
-                  *ngIf="detalle.estado === 'PENDIENTE'"
-                >
-                  PENDIENTE
-                </span>
+                  class="badge"
+                  [ngClass]="{
+                    'bg-warning text-dark': detalle.estado === 'PENDIENTE',
 
-                <span
-                  class="badge bg-success"
-                  *ngIf="detalle.estado === 'ACTIVA'"
-                >
-                  ACTIVA
-                </span>
+                    'bg-success': detalle.estado === 'ACTIVA',
 
-                <span
-                  class="badge bg-secondary"
-                  *ngIf="detalle.estado === 'FINALIZADA'"
+                    'bg-secondary': detalle.estado === 'FINALIZADA',
+
+                    'bg-danger': detalle.estado === 'ANULADA'
+                  }"
                 >
-                  FINALIZADA
+                  {{ detalle.estado || "-" }}
                 </span>
               </td>
 
               <!-- ACCIONES -->
+
               <td class="text-center">
                 <div class="btn-group btn-group-sm">
+                  <!-- EDITAR -->
+
                   <button
                     type="button"
                     class="btn btn-outline-secondary"
                     title="Editar"
                     (click)="editar(detalle)"
+                    [disabled]="ocupado || !licencia?.activo || !listadoValido"
                   >
                     <i class="bi bi-pencil"></i>
                   </button>
+
+                  <!-- ANULAR -->
 
                   <button
                     type="button"
                     class="btn btn-outline-danger"
                     title="Anular"
                     (click)="anular(detalle)"
+                    [disabled]="ocupado || !licencia?.activo || !listadoValido"
                   >
                     <i class="bi bi-trash"></i>
                   </button>
@@ -320,40 +451,49 @@
               </td>
             </tr>
 
-            <!-- SIN DATOS -->
+            <!-- SIN RESULTADOS -->
+
             <tr *ngIf="detalles.length === 0">
               <td colspan="6" class="text-center text-muted py-4">
-                No se registraron fraccionamientos.
+                {{
+                  cargandoDetalles
+                    ? "Cargando períodos..."
+                    : listadoValido
+                      ? "No se registraron períodos."
+                      : "No se pudo cargar el listado."
+                }}
               </td>
             </tr>
           </tbody>
         </table>
       </div>
 
-      <!-- PIE -->
-      <div class="d-flex justify-content-between align-items-center mt-3">
-        <div>
-          <small class="text-muted">
-            Total registros:
-            {{ totalRegistros }}
-          </small>
-        </div>
+      <!-- ==========================================
+           PAGINACION
+           ========================================== -->
 
-        <!-- PAGINACION -->
+      <div class="d-flex justify-content-between align-items-center mt-3">
+        <small class="text-muted">
+          Total registros: {{ totalRegistros }}
+        </small>
+
         <nav *ngIf="totalPaginas > 1">
           <ul class="pagination pagination-sm mb-0">
             <!-- ANTERIOR -->
+
             <li class="page-item" [class.disabled]="pagina === 1">
               <button
                 type="button"
                 class="page-link"
                 (click)="cambiarPagina(pagina - 1)"
+                [disabled]="ocupado || pagina === 1"
               >
                 Anterior
               </button>
             </li>
 
-            <!-- PAGINAS -->
+            <!-- NUMEROS DE PAGINA -->
+
             <li
               class="page-item"
               *ngFor="let p of paginas"
@@ -363,17 +503,20 @@
                 type="button"
                 class="page-link"
                 (click)="cambiarPagina(p)"
+                [disabled]="ocupado || p === pagina"
               >
                 {{ p }}
               </button>
             </li>
 
             <!-- SIGUIENTE -->
+
             <li class="page-item" [class.disabled]="pagina === totalPaginas">
               <button
                 type="button"
                 class="page-link"
                 (click)="cambiarPagina(pagina + 1)"
+                [disabled]="ocupado || pagina === totalPaginas"
               >
                 Siguiente
               </button>
@@ -384,4 +527,5 @@
     </div>
   </div>
 </div>
+
 <hr />

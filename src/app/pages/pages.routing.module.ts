@@ -49,6 +49,9 @@ import { LstPersonalDtiComponent } from './lst/lst-personal-dti/lst-personal-dti
 import { AbmPersonalDtiComponent } from './frm-abm/abm-personal-dti/abm-personal-dti.component';
 import { AbmLicenciasComponent } from './frm-abm/abm-licencias/abm-licencias.component';
 import { AbmDetalleLicenciasComponent } from './frm-abm/abm-detalle-licencias/abm-detalle-licencias.component';
+import { AbmCalendarioInhabilComponent } from './frm-abm/abm-calendario-inhabil/abm-calendario-inhabil.component';
+import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
 
 const routes: Routes = [
   {
@@ -296,12 +299,16 @@ const routes: Routes = [
         component: AbmDetalleLicenciasComponent,
         canActivate: [AuthGuard],
       },
+      {
+        path: 'abm_calendario_inhabil',
+        component: AbmCalendarioInhabilComponent,
+      },
     ],
   },
 ];
 
 @NgModule({
   imports: [RouterModule.forChild(routes)], // ✅ forChild, no forRoot
-  exports: [RouterModule],
+  exports: [RouterModule, CommonModule, FormsModule],
 })
 export class PagesRoutingModule {}

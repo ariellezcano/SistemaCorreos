@@ -37,6 +37,28 @@
       </div>
     </div>
 
+    <!-- CALENDARIO DE DIAS INHABILES -->
+    <div
+      class="col-md-6 col-lg-4"
+      *ngIf="rol === 'DEVELOPER' || rol === 'MANAGER'"
+    >
+      <a
+        class="dashboard-card calendario-card"
+        routerLink="/pages/abm_calendario_inhabil"
+      >
+        <div class="icon calendario-icon">
+          <i class="bi bi-calendar-check-fill"></i>
+        </div>
+
+        <h5>Calendario de días inhábiles</h5>
+
+        <p>
+          Administración de feriados nacionales, provinciales, locales y
+          asuetos para el cálculo de licencias del personal.
+        </p>
+      </a>
+    </div>
+
     <!-- SISTEMAS -->
     <div class="col-md-6 col-lg-4">
       <div class="dashboard-card" (click)="irASistemas()">
@@ -123,10 +145,13 @@
         <div class="icon repositorio-icon">
           <i class="bi bi-folder2-open"></i>
         </div>
+
         <h5>Repositorio Policial</h5>
+
         <p>
           Acceso al repositorio policial para la consulta y gestión de archivos
         </p>
+
         <span class="repositorio-etiqueta">
           <i class="bi bi-shield-check me-1"></i>
           REPOSITORIO INSTITUCIONAL

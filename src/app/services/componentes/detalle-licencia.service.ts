@@ -20,7 +20,11 @@ export class DetalleLicenciaService {
   // LISTAR POR LICENCIA
   // ==========================================
 
-  getList(idLicencia: number, pagina: number, cantidad: number) {
+  getList(
+    idLicencia: number,
+    pagina: number,
+    cantidad: number,
+  ) {
     const params = {
       pagina: pagina.toString(),
       tamanoPagina: cantidad.toString(),
@@ -43,11 +47,25 @@ export class DetalleLicenciaService {
   }
 
   // ==========================================
+  // CALCULAR FECHA DE FINALIZACION
+  // ==========================================
+
+  calcularFechaFinalizacion(detalle: DetalleLicencia) {
+    return this.http.post<Results<DetalleLicencia>>(
+      `${this.api}/CalcularFechaFinalizacion`,
+      detalle,
+    );
+  }
+
+  // ==========================================
   // CREAR
   // ==========================================
 
   insert(detalle: DetalleLicencia) {
-    return this.http.post<Results<DetalleLicencia>>(this.api, detalle);
+    return this.http.post<Results<DetalleLicencia>>(
+      this.api,
+      detalle,
+    );
   }
 
   // ==========================================

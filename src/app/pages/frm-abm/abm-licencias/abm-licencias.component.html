@@ -1,5 +1,6 @@
 <div class="container-fluid mt-3">
   <!-- CABECERA -->
+
   <div class="d-flex justify-content-between align-items-center mb-3">
     <div>
       <h4 class="mb-1">Licencias</h4>
@@ -17,6 +18,7 @@
   </div>
 
   <!-- BUSCADOR + NUEVA LICENCIA -->
+
   <div class="card shadow-sm mb-3">
     <div class="card-body">
       <div class="row align-items-end">
@@ -27,7 +29,7 @@
             <input
               type="text"
               class="form-control"
-              placeholder="Expediente, año, tipo o estado..."
+              placeholder="Expediente, año, tipo, motivo o estado..."
               [(ngModel)]="busqueda"
               (keyup.enter)="buscar()"
             />
@@ -47,6 +49,7 @@
             type="button"
             class="btn btn-primary"
             (click)="nuevaLicencia()"
+            [disabled]="guardando || cargandoTipos"
           >
             <i class="bi bi-plus-circle"></i>
             Nueva Licencia
@@ -57,6 +60,7 @@
   </div>
 
   <!-- FORMULARIO LICENCIA -->
+
   <div class="card shadow-sm mb-3" *ngIf="mostrarFormulario">
     <div class="card-header bg-light">
       <div class="d-flex justify-content-between align-items-center">
@@ -69,96 +73,276 @@
           class="btn-close"
           aria-label="Cerrar"
           (click)="cancelarFormulario()"
+          [disabled]="guardando"
         ></button>
       </div>
     </div>
 
     <div class="card-body">
-      <div class="row">
-        <!-- AÑO -->
-        <div class="col-md-2 mb-3">
-          <label class="form-label"> Año * </label>
+      <fieldset [disabled]="guardando">
+        <div class="row">
+          <!-- AÑO -->
 
-          <input
-            type="number"
-            class="form-control"
-            [(ngModel)]="item.anio"
-            name="anio"
-            min="2000"
-          />
-        </div>
+          <div class="col-md-2 mb-3">
+            <label class="form-label"> Año * </label>
 
-        <!-- TIPO LICENCIA -->
-        <div class="col-md-3 mb-3">
-          <label class="form-label"> Tipo de licencia * </label>
-
-          <select
-            class="form-select"
-            [(ngModel)]="item.tipoLicencia"
-            name="tipoLicencia"
-            (ngModelChange)="cambiarTipoLicencia()"
-          >
-            <option [ngValue]="null">Seleccione...</option>
-
-            <option value="ANUAL">Anual</option>
-
-            <option value="INVIERNO">Invierno</option>
-          </select>
-        </div>
-
-        <!-- EXPEDIENTE -->
-        <div class="col-md-3 mb-3">
-          <label class="form-label"> Nro. Expediente </label>
-
-          <input
-            type="text"
-            class="form-control"
-            [(ngModel)]="item.nroExpte"
-            name="nroExpte"
-            maxlength="15"
-            placeholder="Ej: 1234/26"
-          />
-        </div>
-
-        <!-- TOTAL DIAS -->
-        <div class="col-md-2 mb-3">
-          <label class="form-label"> Total días * </label>
-
-          <input
-            type="number"
-            class="form-control"
-            [(ngModel)]="item.totalDias"
-            name="totalDias"
-            min="1"
-          />
-        </div>
-
-        <!-- AVISO DE VIAJE -->
-        <div class="col-md-2 mb-3" *ngIf="item.tipoLicencia === 'ANUAL'">
-          <label class="form-label d-block"> Aviso de viaje </label>
-
-          <div class="form-check form-switch mt-2">
             <input
-              class="form-check-input"
-              type="checkbox"
-              id="avisoViaje"
-              [(ngModel)]="item.avisoViaje"
-              name="avisoViaje"
+              type="number"
+              class="form-control"
+              [(ngModel)]="item.anio"
+              name="anio"
+              min="2000"
+              step="1"
             />
+          </div>
 
-            <label class="form-check-label" for="avisoViaje">
-              {{ item.avisoViaje ? "Sí" : "No" }}
-            </label>
+          <!-- EXPEDIENTE -->
+
+          <div class="col-md-3 mb-3">
+            <label class="form-label"> Nro. Expediente </label>
+
+            <input
+              type="text"
+              class="form-control"
+              [(ngModel)]="item.nroExpte"
+              name="nroExpte"
+              maxlength="15"
+              placeholder="Ej: 1234/26"
+            />
+          </div>
+
+          <!-- TIPO DE LICENCIA -->
+
+          <div class="col-md-3 mb-3">
+            <label class="form-label"> Tipo de licencia * </label>
+
+            <select
+              class="form-select"
+              [ngModel]="idTipoSeleccionado"
+              name="idTipoSeleccionado"
+              (ngModelChange)="cambiarTipoLicencia($event)"
+              [disabled]="cargandoTipos"
+            >
+              <option [ngValue]="null">
+                {{ cargandoTipos ? "Cargando tipos..." : "Seleccione..." }}
+              </option>
+
+              <option
+                *ngFor="let tipo of tiposLicencia"
+                [ngValue]="tipo.idTipoLicencia"
+              >
+                {{ tipo.descripcion }}
+              </option>
+            </select>
+          </div>
+
+          <!-- MOTIVO DE LICENCIA -->
+
+          <div class="col-md-4 mb-3">
+            <label class="form-label"> Motivo de licencia * </label>
+
+            <select
+              class="form-select"
+              [ngModel]="item.motivoLicencia"
+              name="motivoLicencia"
+              (ngModelChange)="cambiarMotivoLicencia($event)"
+              [disabled]="
+                !idTipoSeleccionado ||
+                cargandoMotivos ||
+                motivosLicencia.length === 0
+              "
+            >
+              <option [ngValue]="null">
+                {{ cargandoMotivos ? "Cargando motivos..." : "Seleccione..." }}
+              </option>
+
+              <option
+                *ngFor="let motivo of motivosLicencia"
+                [ngValue]="motivo.idMotivoLicencia"
+              >
+                {{ motivo.descripcion }}
+              </option>
+            </select>
           </div>
         </div>
-      </div>
+
+        <!-- TIPO SIN MOTIVOS -->
+
+        <div
+          class="alert alert-warning py-2 mb-3"
+          *ngIf="
+            idTipoSeleccionado &&
+            !cargandoMotivos &&
+            motivosLicencia.length === 0
+          "
+        >
+          <i class="bi bi-exclamation-triangle me-2"></i>
+
+          No hay motivos de licencia disponibles para el tipo seleccionado.
+        </div>
+
+        <!-- CONFIGURACION DEL MOTIVO -->
+
+        <div
+          class="configuracion-licencia mb-3"
+          *ngIf="motivoSeleccionado as motivo"
+        >
+          <div class="configuracion-titulo">
+            <i class="bi bi-info-circle me-2"></i>
+
+            Configuración de la licencia
+          </div>
+
+          <div class="row g-3">
+            <!-- PLAZO MAXIMO -->
+
+            <div class="col-md-4">
+              <div class="configuracion-item">
+                <span class="configuracion-label"> Plazo máximo </span>
+
+                <span class="configuracion-valor">
+                  <ng-container
+                    *ngIf="motivo.plazoMaximo !== null; else sinPlazo"
+                  >
+                    {{ motivo.plazoMaximo }}
+                    {{ motivo.unidadTiempo }}
+                  </ng-container>
+
+                  <ng-template #sinPlazo> No configurado </ng-template>
+                </span>
+              </div>
+            </div>
+
+            <!-- TIPO DE COMPUTO -->
+
+            <div class="col-md-4">
+              <div class="configuracion-item">
+                <span class="configuracion-label"> Cómputo de días </span>
+
+                <span class="configuracion-valor">
+                  {{
+                    motivo.tipoComputo === "HABILES"
+                      ? "HÁBILES"
+                      : motivo.tipoComputo || "NO CONFIGURADO"
+                  }}
+                </span>
+              </div>
+            </div>
+
+            <!-- FRACCIONAMIENTO -->
+
+            <div class="col-md-4">
+              <div class="configuracion-item">
+                <span class="configuracion-label">
+                  Permite fraccionamiento
+                </span>
+
+                <span
+                  class="badge"
+                  [ngClass]="
+                    motivo.permiteFraccionar ? 'bg-success' : 'bg-secondary'
+                  "
+                >
+                  {{ motivo.permiteFraccionar ? "SÍ" : "NO" }}
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- DIAS Y AVISO DE VIAJE -->
+
+        <div class="row">
+          <!-- TOTAL DIAS -->
+
+          <div class="col-md-3 mb-3">
+            <label class="form-label"> Total días otorgados * </label>
+
+            <input
+              type="number"
+              class="form-control"
+              [(ngModel)]="item.totalDias"
+              name="totalDias"
+              min="1"
+              step="1"
+              [attr.max]="plazoMaximoDias"
+              [class.is-invalid]="superaPlazoMaximo"
+              [disabled]="!motivoSeleccionado"
+            />
+
+            <div class="invalid-feedback" *ngIf="superaPlazoMaximo">
+              El máximo permitido es de
+              {{ plazoMaximoDias }} días.
+            </div>
+
+            <small
+              class="text-muted"
+              *ngIf="
+                motivoSeleccionado &&
+                !superaPlazoMaximo &&
+                plazoMaximoDias !== null
+              "
+            >
+              Máximo: {{ plazoMaximoDias }} días.
+            </small>
+          </div>
+
+          <!-- DIAS UTILIZADOS AL EDITAR -->
+
+          <div class="col-md-3 mb-3" *ngIf="editando">
+            <label class="form-label"> Días utilizados </label>
+
+            <input
+              type="number"
+              class="form-control campo-lectura"
+              [value]="item.diasUtilizados"
+              readonly
+            />
+          </div>
+
+          <!-- DIAS DISPONIBLES AL EDITAR -->
+
+          <div class="col-md-3 mb-3" *ngIf="editando">
+            <label class="form-label"> Días disponibles </label>
+
+            <input
+              type="number"
+              class="form-control campo-lectura"
+              [value]="item.totalDias - item.diasUtilizados"
+              readonly
+            />
+          </div>
+
+          <!-- AVISO DE VIAJE -->
+
+          <div class="col-md-3 mb-3" *ngIf="permiteAvisoViaje">
+            <label class="form-label d-block"> Aviso de viaje </label>
+
+            <div class="form-check form-switch mt-2">
+              <input
+                class="form-check-input"
+                type="checkbox"
+                id="avisoViaje"
+                [(ngModel)]="item.avisoViaje"
+                name="avisoViaje"
+              />
+
+              <label class="form-check-label" for="avisoViaje">
+                {{ item.avisoViaje ? "Sí" : "No" }}
+              </label>
+            </div>
+          </div>
+        </div>
+      </fieldset>
 
       <!-- BOTONES -->
+
       <div class="d-flex justify-content-end gap-2">
         <button
           type="button"
           class="btn btn-secondary"
           (click)="cancelarFormulario()"
+          [disabled]="guardando"
         >
           Cancelar
         </button>
@@ -167,16 +351,32 @@
           type="button"
           class="btn btn-primary"
           (click)="guardarLicencia()"
+          [disabled]="
+            guardando ||
+            cargandoTipos ||
+            cargandoMotivos ||
+            !motivoSeleccionado ||
+            !item.totalDias ||
+            item.totalDias <= 0 ||
+            superaPlazoMaximo
+          "
         >
-          <i class="bi bi-save"></i>
+          <span
+            *ngIf="guardando"
+            class="spinner-border spinner-border-sm me-1"
+            role="status"
+          ></span>
 
-          {{ editando ? "Actualizar" : "Guardar" }}
+          <i *ngIf="!guardando" class="bi bi-save"></i>
+
+          {{ guardando ? "Guardando..." : editando ? "Actualizar" : "Guardar" }}
         </button>
       </div>
     </div>
   </div>
 
   <!-- TABLA -->
+
   <div class="card shadow-sm">
     <div class="card-body">
       <div class="table-responsive">
@@ -186,6 +386,8 @@
               <th>Año</th>
 
               <th>Tipo</th>
+
+              <th>Motivo</th>
 
               <th class="text-center">Aviso viaje</th>
 
@@ -197,8 +399,6 @@
 
               <th class="text-center">Disponibles</th>
 
-              <!-- <th class="text-center">Estado</th> -->
-
               <th class="text-center">Acciones</th>
             </tr>
           </thead>
@@ -206,116 +406,128 @@
           <tbody>
             <tr *ngFor="let licencia of licencias">
               <!-- AÑO -->
+
               <td>
                 {{ licencia.anio }}
               </td>
 
-              <!-- TIPO LICENCIA -->
+              <!-- TIPO DE LICENCIA -->
+
               <td>
-                <span
-                  class="badge bg-primary"
-                  *ngIf="licencia.tipoLicencia === 'ANUAL'"
-                >
-                  ANUAL
-                </span>
-
-                <span
-                  class="badge bg-info text-dark"
-                  *ngIf="licencia.tipoLicencia === 'INVIERNO'"
-                >
-                  INVIERNO
-                </span>
-
-                <span class="text-muted" *ngIf="!licencia.tipoLicencia">
-                  -
+                <span class="tipo-licencia-texto">
+                  {{ licencia.descripcionTipoLicencia || "-" }}
                 </span>
               </td>
 
+              <!-- MOTIVO DE LICENCIA -->
+
+              <td>
+                <span
+                  class="badge badge-motivo"
+                  [ngClass]="obtenerClaseMotivo(licencia)"
+                >
+                  {{
+                    licencia.descripcionMotivoLicencia ||
+                      licencia.tipoLicencia ||
+                      "-"
+                  }}
+                </span>
+              </td>
+
+              <!-- AVISO DE VIAJE -->
+
               <td class="text-center">
-                <span
-                  *ngIf="
-                    licencia.tipoLicencia === 'ANUAL' && licencia.avisoViaje
-                  "
-                  class="badge bg-success"
+                <ng-container
+                  *ngIf="esLicenciaAnual(licencia); else noAplicaViaje"
                 >
-                  Sí
-                </span>
+                  <span
+                    class="badge"
+                    [ngClass]="
+                      licencia.avisoViaje ? 'bg-success' : 'bg-secondary'
+                    "
+                  >
+                    {{ licencia.avisoViaje ? "Sí" : "No" }}
+                  </span>
+                </ng-container>
 
-                <span
-                  *ngIf="
-                    licencia.tipoLicencia === 'ANUAL' && !licencia.avisoViaje
-                  "
-                  class="badge bg-secondary"
-                >
-                  No
-                </span>
-
-                <span
-                  *ngIf="licencia.tipoLicencia === 'INVIERNO'"
-                  class="text-muted"
-                >
-                  -
-                </span>
+                <ng-template #noAplicaViaje>
+                  <span class="text-muted">-</span>
+                </ng-template>
               </td>
 
               <!-- EXPEDIENTE -->
+
               <td>
                 {{ licencia.nroExpte || "-" }}
               </td>
 
-              <!-- TOTAL -->
+              <!-- TOTAL DIAS -->
+
               <td class="text-center">
                 {{ licencia.totalDias }}
               </td>
 
-              <!-- UTILIZADOS -->
+              <!-- DIAS UTILIZADOS -->
+
               <td class="text-center">
                 {{ licencia.diasUtilizados ?? 0 }}
               </td>
 
-              <!-- DISPONIBLES -->
+              <!-- DIAS DISPONIBLES -->
+
               <td class="text-center">
                 <span class="fw-bold">
                   {{ licencia.diasDisponibles ?? licencia.totalDias }}
                 </span>
 
                 <span
-                  *ngIf="licencia.diasViajeDisponibles > 0"
+                  *ngIf="
+                    esLicenciaAnual(licencia) &&
+                    licencia.diasViajeDisponibles > 0
+                  "
                   class="text-success fw-bold ms-1"
                 >
-                  + {{ licencia.diasViajeDisponibles }} de viaje
+                  + {{ licencia.diasViajeDisponibles }}
+                  de viaje
                 </span>
               </td>
 
               <!-- ACCIONES -->
+
               <td class="text-center">
                 <div class="btn-group btn-group-sm" role="group">
-                  <!-- DETALLE -->
+                  <!-- VER DETALLE -->
+
                   <button
                     type="button"
                     class="btn btn-outline-primary"
                     title="Ver detalle"
                     (click)="verDetalle(licencia)"
+                    [disabled]="guardando"
                   >
                     <i class="bi bi-eye"></i>
                   </button>
 
                   <!-- EDITAR -->
+
                   <button
                     type="button"
                     class="btn btn-outline-secondary"
                     title="Editar"
                     (click)="editarLicencia(licencia)"
+                    [disabled]="guardando"
                   >
                     <i class="bi bi-pencil"></i>
                   </button>
 
                   <!-- ANULAR -->
+
                   <button
                     type="button"
                     class="btn btn-outline-danger"
                     title="Anular"
                     (click)="anularLicencia(licencia)"
+                    [disabled]="guardando"
                   >
                     <i class="bi bi-trash"></i>
                   </button>
@@ -324,8 +536,9 @@
             </tr>
 
             <!-- SIN RESULTADOS -->
+
             <tr *ngIf="licencias.length === 0">
-              <td colspan="8" class="text-center text-muted py-4">
+              <td colspan="9" class="text-center text-muted py-4">
                 No se encontraron licencias.
               </td>
             </tr>
@@ -334,8 +547,8 @@
       </div>
 
       <!-- PIE DE TABLA -->
+
       <div class="d-flex justify-content-between align-items-center mt-3">
-        <!-- TOTAL REGISTROS -->
         <div>
           <small class="text-muted">
             Total registros:
@@ -344,20 +557,24 @@
         </div>
 
         <!-- PAGINACION -->
+
         <nav *ngIf="totalPaginas > 1">
           <ul class="pagination pagination-sm mb-0">
             <!-- ANTERIOR -->
+
             <li class="page-item" [class.disabled]="pagina === 1">
               <button
                 class="page-link"
                 type="button"
                 (click)="cambiarPagina(pagina - 1)"
+                [disabled]="pagina === 1"
               >
                 Anterior
               </button>
             </li>
 
             <!-- PAGINAS -->
+
             <li
               class="page-item"
               *ngFor="let p of paginas"
@@ -373,11 +590,13 @@
             </li>
 
             <!-- SIGUIENTE -->
+
             <li class="page-item" [class.disabled]="pagina === totalPaginas">
               <button
                 class="page-link"
                 type="button"
                 (click)="cambiarPagina(pagina + 1)"
+                [disabled]="pagina === totalPaginas"
               >
                 Siguiente
               </button>

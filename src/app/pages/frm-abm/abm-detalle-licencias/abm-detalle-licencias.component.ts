@@ -1,6 +1,7 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, OnDestroy } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
-import { firstValueFrom } from 'rxjs';
+import { firstValueFrom, Subscription, timer } from 'rxjs';
+import { finalize, switchMap } from 'rxjs/operators';
 import Swal from 'sweetalert2';
 import * as moment from 'moment';
 
@@ -8,51 +9,40 @@ import { DetalleLicencia } from 'src/app/modelos/componentes/detalleLicencia';
 import { Licencias } from 'src/app/modelos/componentes/licencias';
 import { DetalleLicenciaService } from 'src/app/services/componentes/detalle-licencia.service';
 import { LicenciasService } from 'src/app/services/componentes/licencias.service';
-import { Alert } from 'bootstrap';
 
 @Component({
   selector: 'app-abm-detalle-licencias',
   templateUrl: './abm-detalle-licencias.component.html',
   styleUrls: ['./abm-detalle-licencias.component.scss'],
 })
-export class AbmDetalleLicenciasComponent implements OnInit {
-  // ==========================================
-  // LICENCIA
-  // ==========================================
-
-  idLicencia: number = 0;
-
+export class AbmDetalleLicenciasComponent implements OnInit, OnDestroy {
+  idLicencia = 0;
   licencia: Licencias | null = null;
-
-  // ==========================================
-  // DETALLE
-  // ==========================================
-
   detalles: DetalleLicencia[] = [];
-
   item: DetalleLicencia = new DetalleLicencia();
 
-  // ==========================================
-  // FORMULARIO
-  // ==========================================
+  mostrarFormulario = false;
+  editando = false;
+  procesando = false;
+  cargandoLicencia = false;
+  cargandoDetalles = false;
+  listadoValido = false;
 
-  mostrarFormulario: boolean = false;
+  // Estado de la vista previa de la fecha.
+  calculandoFecha = false;
+  errorCalculo = '';
+  private calculoSub: Subscription | null = null;
+  private destruido = false;
 
-  editando: boolean = false;
-
-  // ==========================================
-  // PAGINACION
-  // ==========================================
-
-  pagina: number = 1;
-
-  cantidad: number = 10;
-
-  totalRegistros: number = 0;
-
-  totalPaginas: number = 0;
-
+  pagina = 1;
+  cantidad = 10;
+  totalRegistros = 0;
+  totalPaginas = 0;
   paginas: number[] = [];
+
+  // Valores originales al editar: no se descuentan dos veces.
+  private diasOriginales = 0;
+  private viajeOriginal = 0;
 
   constructor(
     private wsdl: DetalleLicenciaService,
@@ -62,286 +52,499 @@ export class AbmDetalleLicenciasComponent implements OnInit {
   ) {}
 
   ngOnInit(): void {
-    const id = this.route.snapshot.paramMap.get('id');
+    const id = Number(this.route.snapshot.paramMap.get('id'));
 
-    if (id && Number(id) > 0) {
-      this.idLicencia = Number(id);
-
-      this.obtenerLicencia();
-
-      this.listar();
-    } else {
+    if (!Number.isInteger(id) || id <= 0) {
       Swal.fire('Atención', 'No se encontró la licencia', 'warning');
-
       this.volver();
+      return;
     }
+
+    this.idLicencia = id;
+    void this.recargar();
   }
 
   // ==========================================
-  // OBTENER LICENCIA
+  // CONFIGURACION Y SALDOS
   // ==========================================
 
+  get permiteFraccionar(): boolean {
+    return (
+      this.licencia?.permiteFraccionar ??
+      this.licencia?.tipoLicencia === 'ANUAL'
+    );
+  }
+
+  get esAnual(): boolean {
+    const motivo = this.licencia?.descripcionMotivoLicencia;
+    return motivo
+      ? motivo.trim().toUpperCase() === 'LICENCIA ANUAL'
+      : this.licencia?.tipoLicencia === 'ANUAL';
+  }
+
+  ngOnDestroy(): void {
+    this.destruido = true;
+    this.cancelarCalculo();
+  }
+
+  get tipoComputo(): string {
+    const tipo = this.licencia?.tipoComputo
+      ?.trim()
+      .toUpperCase()
+      .replace('Á', 'A');
+
+    if (tipo) return tipo;
+
+    // Compatibilidad con los registros anteriores a la migración.
+    if (this.licencia && this.licencia.motivoLicencia == null) {
+      const anterior = this.licencia.tipoLicencia?.trim().toUpperCase();
+      if (anterior === 'ANUAL') return 'HABILES';
+      if (anterior === 'INVIERNO') return 'CORRIDOS';
+    }
+
+    return '';
+  }
+
+  get computoConocido(): boolean {
+    return this.tipoComputo === 'HABILES' || this.tipoComputo === 'CORRIDOS';
+  }
+
+  get saldoOrdinario(): number {
+    if (!this.licencia) return 0;
+
+    return Math.max(
+      0,
+      this.licencia.totalDias - (this.licencia.diasUtilizados ?? 0),
+    );
+  }
+
+  get saldoViaje(): number {
+    if (!this.esAnual || !this.licencia?.avisoViaje) return 0;
+
+    // Requiere el cálculo corregido del backend:
+    // 2 con aviso y sin uso previo, 0 si ya se utilizó.
+    return this.licencia.diasViajeDisponibles === 2 ? 2 : 0;
+  }
+
+  get saldoTotal(): number {
+    return this.saldoOrdinario + this.saldoViaje;
+  }
+
+  get maximoDiasFormulario(): number {
+    return this.saldoOrdinario + (this.editando ? this.diasOriginales : 0);
+  }
+
+  get puedeUsarViaje(): boolean {
+    if (!this.esAnual || !this.licencia?.avisoViaje) return false;
+
+    return this.saldoViaje === 2 || (this.editando && this.viajeOriginal === 2);
+  }
+
+  get ocupado(): boolean {
+    return this.procesando || this.cargandoLicencia || this.cargandoDetalles;
+  }
+
+  get puedeRegistrar(): boolean {
+    return (
+      !!this.licencia?.activo &&
+      this.listadoValido &&
+      !this.ocupado &&
+      this.saldoOrdinario > 0 &&
+      (this.permiteFraccionar || this.totalRegistros === 0)
+    );
+  }
+
+  // ==========================================
+  // CARGA DE DATOS
+  // ==========================================
+
+  private leerRespuesta(respuesta: any): any {
+    return typeof respuesta === 'string' ? JSON.parse(respuesta) : respuesta;
+  }
+
+  async recargar() {
+    await Promise.all([this.obtenerLicencia(), this.listar()]);
+  }
+
   async obtenerLicencia() {
+    this.cargandoLicencia = true;
+
     try {
       const re = await firstValueFrom(
         this.licenciaService.getId(this.idLicencia),
       );
+      const result = this.leerRespuesta(re);
 
-      const result = JSON.parse(JSON.stringify(re));
-
-      if (result.code === '200') {
-        this.licencia = result.dato;
+      if (result.code === '200' && result.dato) {
+        this.licencia = Object.assign(new Licencias(), result.dato);
       } else {
+        this.licencia = null;
         Swal.fire('Atención', result.message, 'warning');
       }
     } catch (error) {
       console.error(error);
-
+      this.licencia = null;
       Swal.fire('Error', 'No se pudo obtener la licencia', 'error');
+    } finally {
+      this.cargandoLicencia = false;
     }
   }
 
-  // ==========================================
-  // LISTAR DETALLES
-  // ==========================================
-
   async listar() {
+    this.cargandoDetalles = true;
+    this.listadoValido = false;
+
     try {
       const re = await firstValueFrom(
         this.wsdl.getList(this.idLicencia, this.pagina, this.cantidad),
       );
+      const result = this.leerRespuesta(re);
 
-      const result = JSON.parse(JSON.stringify(re));
-      console.log('resultado', result);
-
-      if (result.code === '200') {
-        this.detalles = result.data ?? [];
-
-        this.totalRegistros = result.totalRegistros ?? 0;
-
-        this.totalPaginas = result.totalPaginas ?? 0;
-
-        this.generarPaginas();
-      } else {
-        this.detalles = [];
-
-        this.totalRegistros = 0;
-
-        this.totalPaginas = 0;
-
-        this.paginas = [];
+      if (result.code !== '200') {
+        throw new Error(result.message || 'Error al listar períodos');
       }
+
+      this.detalles = result.data ?? [];
+      this.totalRegistros = result.totalRegistros ?? 0;
+      this.totalPaginas = result.totalPaginas ?? 0;
+      this.generarPaginas();
+      this.listadoValido = true;
     } catch (error) {
-      console.log('error', error);
-
+      console.error(error);
       this.detalles = [];
-
       this.totalRegistros = 0;
-
       this.totalPaginas = 0;
-
       this.paginas = [];
-
-      Swal.fire(
-        'Error',
-        'No se pudieron obtener los fraccionamientos',
-        'error',
-      );
+      Swal.fire('Error', 'No se pudieron obtener los períodos', 'error');
+    } finally {
+      this.cargandoDetalles = false;
     }
   }
 
   // ==========================================
-  // NUEVO
+  // NUEVO / EDITAR
   // ==========================================
 
   nuevo() {
-    if (
-      this.licencia &&
-      this.licencia.diasDisponibles !== undefined &&
-      this.licencia.diasDisponibles <= 0
-    ) {
-      Swal.fire('Atención', 'La licencia no tiene días disponibles', 'warning');
-
+    if (!this.puedeRegistrar || !this.licencia) {
+      Swal.fire(
+        'Atención',
+        'No hay un período disponible para registrar',
+        'warning',
+      );
       return;
     }
 
-    this.editando = false;
-
-    this.item = new DetalleLicencia();
-
+    this.cancelar();
     this.item.licencia = this.idLicencia;
-
-    // INVIERNO: se utilizan todos los días disponibles
-    if (this.licencia?.tipoLicencia === 'INVIERNO') {
-      this.item.diasSacados =
-        this.licencia.diasDisponibles ?? this.licencia.totalDias;
-    } else {
-      // ANUAL: el usuario decide cuántos días utilizar
-      this.item.diasSacados = 0;
-    }
-
-    if (this.licencia?.tipoLicencia === 'INVIERNO') {
-      this.item.diasSacados =
-        this.licencia.diasDisponibles ?? this.licencia.totalDias;
-
-      this.item.diasViaje = 0;
-    } else {
-      this.item.diasSacados = 0;
-      this.item.diasViaje = 0;
-    }
-
+    this.item.diasSacados = this.permiteFraccionar
+      ? 0
+      : this.licencia.totalDias;
+    this.item.diasViaje = 0;
     this.item.estado = 'ACTIVA';
-
     this.item.activo = true;
-
     this.mostrarFormulario = true;
   }
 
-  // ==========================================
-  // EDITAR
-  // ==========================================
-
   async editar(detalle: DetalleLicencia) {
+    if (this.ocupado || !this.licencia?.activo || !this.listadoValido) return;
+
+    this.cancelarCalculo();
+    this.procesando = true;
+
     try {
       const re = await firstValueFrom(this.wsdl.getId(detalle.idDetLicencia));
+      const result = this.leerRespuesta(re);
 
-      const result = JSON.parse(JSON.stringify(re));
-
-      if (result.code === '200') {
-        this.item = result.dato;
-
-        if (this.item.fechaNotificacion) {
-          this.item.fechaNotificacion = moment(
-            this.item.fechaNotificacion,
-          ).isValid()
-            ? moment(this.item.fechaNotificacion).format('YYYY-MM-DD')
-            : null;
-        }
-
-        if (this.item.fechaFinalizacion) {
-          this.item.fechaFinalizacion = moment(
-            this.item.fechaFinalizacion,
-          ).isValid()
-            ? moment(this.item.fechaFinalizacion).format('YYYY-MM-DD')
-            : null;
-        }
-
-        this.editando = true;
-
-        this.mostrarFormulario = true;
-      } else {
+      if (result.code !== '200' || !result.dato) {
         Swal.fire('Atención', result.message, 'warning');
+        return;
       }
+
+      if (result.dato.licencia !== this.idLicencia || !result.dato.activo) {
+        Swal.fire('Atención', 'El período no está disponible', 'warning');
+        return;
+      }
+
+      this.item = Object.assign(new DetalleLicencia(), result.dato);
+      this.item.fechaNotificacion = this.normalizarFecha(
+        this.item.fechaNotificacion,
+      );
+      this.item.fechaFinalizacion = this.normalizarFecha(
+        this.item.fechaFinalizacion,
+      );
+      this.item.diasViaje = this.item.diasViaje ?? 0;
+
+      this.diasOriginales = this.item.diasSacados;
+      this.viajeOriginal = this.item.diasViaje;
+      this.editando = true;
+      this.mostrarFormulario = true;
+
+      // La fecha histórica sigue guardada en el listado.
+      // Al editar se muestra la fecha calculada con el calendario vigente.
     } catch (error) {
       console.error(error);
+      Swal.fire('Error', 'No se pudo obtener el período', 'error');
+    } finally {
+      this.procesando = false;
 
-      Swal.fire('Error', 'No se pudo obtener el detalle', 'error');
+      if (this.mostrarFormulario) {
+        this.calcularFechaFinalizacion();
+      }
     }
+  }
+
+  cancelar() {
+    if (this.procesando) return;
+
+    this.limpiarFormulario();
+  }
+
+  private limpiarFormulario() {
+    this.cancelarCalculo();
+    this.errorCalculo = '';
+    this.item = new DetalleLicencia();
+    this.diasOriginales = 0;
+    this.viajeOriginal = 0;
+    this.editando = false;
+    this.mostrarFormulario = false;
+  }
+
+  // ==========================================
+  // FECHAS
+  // ==========================================
+
+  private normalizarFecha(valor: string | null): string | null {
+    if (!valor) return null;
+    // Tomar la fecha civil, sin convertirla a otra zona horaria.
+    const fecha = moment(valor.substring(0, 10), 'YYYY-MM-DD', true);
+    return fecha.isValid() ? fecha.format('YYYY-MM-DD') : null;
+  }
+
+  formatearFecha(valor: string | null): string {
+    const fecha = this.normalizarFecha(valor);
+    return fecha ? moment(fecha, 'YYYY-MM-DD').format('DD/MM/YYYY') : '-';
+  }
+
+  cambiarFechaNotificacion(valor: string) {
+    this.item.fechaNotificacion = valor || null;
+    this.calcularFechaFinalizacion();
+  }
+
+  cambiarDiasSacados(valor: number) {
+    this.item.diasSacados = valor;
+    this.calcularFechaFinalizacion();
+  }
+
+  cambiarDiasViaje(valor: number) {
+    this.item.diasViaje = valor;
+    this.calcularFechaFinalizacion();
+  }
+
+  private cancelarCalculo(): void {
+    this.calculoSub?.unsubscribe();
+    this.calculoSub = null;
+    this.calculandoFecha = false;
+  }
+
+  calcularFechaFinalizacion(): void {
+    if (this.destruido) return;
+
+    // Si el usuario cambia un campo, descartar la consulta anterior.
+    this.cancelarCalculo();
+    this.item.fechaFinalizacion = null;
+    this.errorCalculo = '';
+
+    if (!this.mostrarFormulario) return;
+    if (!this.computoConocido) {
+      this.errorCalculo = 'El motivo no tiene un tipo de cómputo válido';
+      return;
+    }
+
+    // No consultar con datos incompletos o un saldo insuficiente.
+    const validacion = this.validarDatos();
+    if (validacion) {
+      if (this.item.fechaNotificacion && this.item.diasSacados > 0) {
+        this.errorCalculo = validacion;
+      }
+      return;
+    }
+
+    const datos: DetalleLicencia = {
+      ...this.item,
+      idDetLicencia: this.editando ? this.item.idDetLicencia : 0,
+      licencia: this.idLicencia,
+      fechaFinalizacion: null,
+    };
+
+    this.calculandoFecha = true;
+
+    // Esperar un instante mientras se escribe y cancelar las consultas obsoletas.
+    this.calculoSub = timer(250)
+      .pipe(
+        switchMap(() => this.wsdl.calcularFechaFinalizacion(datos)),
+        finalize(() => {
+          this.calculandoFecha = false;
+        }),
+      )
+      .subscribe({
+        next: (re) => {
+          try {
+            const result = this.leerRespuesta(re);
+
+            if (result.code !== '200' || !result.dato) {
+              this.errorCalculo =
+                result.message || 'No se pudo calcular la fecha';
+              return;
+            }
+
+            const fecha = this.normalizarFecha(result.dato.fechaFinalizacion);
+
+            if (!fecha) {
+              this.errorCalculo = 'La API no devolvió una fecha válida';
+              return;
+            }
+
+            this.item.fechaFinalizacion = fecha;
+          } catch {
+            this.errorCalculo = 'La respuesta de la API no es válida';
+          }
+        },
+        error: (error) => {
+          console.error(error);
+          this.errorCalculo = this.mensajeError(
+            error,
+            'No se pudo calcular la fecha de finalización',
+          );
+        },
+      });
   }
 
   // ==========================================
   // GUARDAR
   // ==========================================
 
+  private validarDatos(): string | null {
+    if (!this.licencia?.activo || !this.listadoValido) {
+      return 'La licencia no está disponible';
+    }
+
+    const dias = this.item.diasSacados;
+    if (!Number.isInteger(dias) || dias <= 0) {
+      return 'Debe ingresar una cantidad entera de días mayor a cero';
+    }
+
+    if (
+      !this.permiteFraccionar &&
+      (dias !== this.licencia.totalDias ||
+        this.totalRegistros > (this.editando ? 1 : 0))
+    ) {
+      return 'La licencia debe utilizarse completa en un único período';
+    }
+
+    if (dias > this.maximoDiasFormulario) {
+      return (
+        'Solo dispone de ' + this.maximoDiasFormulario + ' días ordinarios'
+      );
+    }
+
+    if (![0, 2].includes(this.item.diasViaje)) {
+      return 'Los días de viaje deben ser 0 o 2';
+    }
+
+    if (this.item.diasViaje === 2 && !this.puedeUsarViaje) {
+      return 'Los días de viaje no están disponibles para este período';
+    }
+
+    const inicio = moment(this.item.fechaNotificacion, 'YYYY-MM-DD', true);
+
+    if (!inicio.isValid() || inicio.year() < 1900) {
+      return 'Debe ingresar una fecha de notificación válida';
+    }
+
+    return null;
+  }
+
+  private validar(): string | null {
+    const error = this.validarDatos();
+    if (error) return error;
+
+    if (this.calculandoFecha) return 'Espere a que termine el cálculo';
+    if (this.errorCalculo) return this.errorCalculo;
+
+    const inicio = moment(this.item.fechaNotificacion, 'YYYY-MM-DD', true);
+    const fin = moment(this.item.fechaFinalizacion, 'YYYY-MM-DD', true);
+
+    if (!fin.isValid()) {
+      return 'No se ha calculado la fecha de finalización';
+    }
+
+    if (fin.isBefore(inicio, 'day')) {
+      return 'La finalización no puede ser anterior a la notificación';
+    }
+
+    return null;
+  }
+
   async guardar() {
-    if (!this.item.diasSacados || this.item.diasSacados <= 0) {
-      Swal.fire('Atención', 'Debe ingresar la cantidad de días', 'warning');
+    if (this.ocupado || this.calculandoFecha || !this.mostrarFormulario) return;
 
+    const mensaje = this.validar();
+    if (mensaje) {
+      Swal.fire('Atención', mensaje, 'warning');
       return;
     }
 
-    if (this.item.diasViaje < 0 || this.item.diasViaje > 2) {
-      Swal.fire(
-        'Atención',
-        'Los días de viaje deben estar entre 0 y 2',
-        'warning',
-      );
-
-      return;
-    }
-
-    if (!this.item.fechaNotificacion) {
-      Swal.fire(
-        'Atención',
-        'Debe ingresar la fecha de notificación',
-        'warning',
-      );
-
-      return;
-    }
+    this.procesando = true;
 
     try {
       this.item.licencia = this.idLicencia;
-
       const re = this.editando
         ? await firstValueFrom(
             this.wsdl.update(this.item.idDetLicencia, this.item),
           )
         : await firstValueFrom(this.wsdl.insert(this.item));
+      const result = this.leerRespuesta(re);
 
-      const result = JSON.parse(JSON.stringify(re));
-
-      if (result.code === '201' || result.code === '200') {
-        await Swal.fire({
-          icon: 'success',
-
-          title: this.editando
-            ? 'Fraccionamiento actualizado correctamente'
-            : 'Fraccionamiento guardado correctamente',
-
-          timer: 1500,
-
-          showConfirmButton: false,
-        });
-
-        this.cancelar();
-
-        /*
-         * Actualizamos tanto la licencia
-         * como el listado.
-         *
-         * Esto es importante porque cambian
-         * diasUtilizados y diasDisponibles.
-         */
-
-        await this.obtenerLicencia();
-
-        await this.listar();
-      } else {
+      if (result.code !== '200' && result.code !== '201') {
         Swal.fire('Atención', result.message, 'warning');
+        return;
       }
+
+      const titulo = this.editando
+        ? 'Período actualizado correctamente'
+        : 'Período registrado correctamente';
+
+      const fechaGuardada = this.normalizarFecha(
+        result.dato?.fechaFinalizacion ?? null,
+      );
+      const fechaCambio =
+        !!fechaGuardada && fechaGuardada !== this.item.fechaFinalizacion;
+
+      if (!this.editando) this.pagina = 1;
+      this.limpiarFormulario();
+      await this.recargar();
+
+      await Swal.fire({
+        icon: 'success',
+        title: titulo,
+        text: fechaCambio
+          ? 'La API recalculó la fecha al guardar: ' +
+            this.formatearFecha(fechaGuardada)
+          : undefined,
+        timer: fechaCambio ? undefined : 1500,
+        showConfirmButton: fechaCambio,
+      });
     } catch (error: any) {
       console.error(error);
-
-      let mensaje = 'No se pudo guardar el fraccionamiento';
-
-      if (error?.error) {
-        try {
-          const result =
-            typeof error.error === 'string'
-              ? JSON.parse(error.error)
-              : error.error;
-
-          if (result?.message) {
-            mensaje = result.message;
-          }
-        } catch {}
-      }
-
-      Swal.fire('Error', mensaje, 'error');
+      Swal.fire(
+        error?.status === 400 ? 'Atención' : 'Error',
+        this.mensajeError(error, 'No se pudo guardar el período'),
+        error?.status === 400 ? 'warning' : 'error',
+      );
+    } finally {
+      this.procesando = false;
     }
-  }
-
-  // ==========================================
-  // CANCELAR
-  // ==========================================
-
-  cancelar() {
-    this.item = new DetalleLicencia();
-
-    this.editando = false;
-
-    this.mostrarFormulario = false;
   }
 
   // ==========================================
@@ -349,88 +552,92 @@ export class AbmDetalleLicenciasComponent implements OnInit {
   // ==========================================
 
   async anular(detalle: DetalleLicencia) {
-    const confirmacion = await Swal.fire({
-      title: '¿Anular fraccionamiento?',
+    if (this.ocupado || !this.licencia?.activo || !this.listadoValido) return;
 
-      text: `Se anulará el registro de ${detalle.diasSacados} días.`,
-
-      icon: 'warning',
-
-      showCancelButton: true,
-
-      confirmButtonText: 'Sí, anular',
-
-      cancelButtonText: 'Cancelar',
-    });
-
-    if (!confirmacion.isConfirmed) {
-      return;
-    }
+    this.procesando = true;
 
     try {
+      const confirmacion = await Swal.fire({
+        title: '¿Anular período?',
+        text: 'Se anulará el registro de ' + detalle.diasSacados + ' días.',
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonText: 'Sí, anular',
+        cancelButtonText: 'Cancelar',
+      });
+
+      if (!confirmacion.isConfirmed) return;
+
       const re = await firstValueFrom(this.wsdl.delete(detalle.idDetLicencia));
+      const result = this.leerRespuesta(re);
 
-      const result = JSON.parse(JSON.stringify(re));
-
-      if (result.code === '200') {
-        await Swal.fire({
-          icon: 'success',
-
-          title: 'Fraccionamiento anulado correctamente',
-
-          timer: 1500,
-
-          showConfirmButton: false,
-        });
-
-        if (this.detalles.length === 1 && this.pagina > 1) {
-          this.pagina--;
-        }
-
-        await this.obtenerLicencia();
-
-        await this.listar();
-      } else {
+      if (result.code !== '200') {
         Swal.fire('Atención', result.message, 'warning');
+        return;
       }
+
+      this.limpiarFormulario();
+      if (this.detalles.length === 1 && this.pagina > 1) this.pagina--;
+      await this.recargar();
+
+      await Swal.fire({
+        icon: 'success',
+        title: 'Período anulado correctamente',
+        timer: 1500,
+        showConfirmButton: false,
+      });
     } catch (error) {
       console.error(error);
+      Swal.fire(
+        'Error',
+        this.mensajeError(error, 'No se pudo anular el período'),
+        'error',
+      );
+    } finally {
+      this.procesando = false;
+    }
+  }
 
-      Swal.fire('Error', 'No se pudo anular el fraccionamiento', 'error');
+  private mensajeError(error: any, predeterminado: string): string {
+    if (error?.status === 401) return 'La sesión no es válida o ha expirado';
+    if (error?.status === 403)
+      return 'No tiene permisos para realizar esta operación';
+
+    try {
+      return this.leerRespuesta(error?.error)?.message ?? predeterminado;
+    } catch {
+      return predeterminado;
     }
   }
 
   // ==========================================
-  // PAGINACION
+  // PAGINACION Y NAVEGACION
   // ==========================================
 
   cambiarPagina(pagina: number) {
-    if (pagina < 1 || pagina > this.totalPaginas || pagina === this.pagina) {
+    if (
+      this.ocupado ||
+      pagina < 1 ||
+      pagina > this.totalPaginas ||
+      pagina === this.pagina
+    )
       return;
-    }
 
     this.pagina = pagina;
-
-    this.listar();
+    void this.listar();
   }
 
   generarPaginas() {
-    this.paginas = [];
-
-    for (let i = 1; i <= this.totalPaginas; i++) {
-      this.paginas.push(i);
-    }
+    this.paginas = Array.from({ length: this.totalPaginas }, (_, i) => i + 1);
   }
 
-  // ==========================================
-  // VOLVER
-  // ==========================================
-
   volver() {
+    if (this.procesando) return;
+
     if (this.licencia?.personal) {
       this.router.navigate(['pages/abm_licencias', this.licencia.personal]);
     } else {
-      this.router.navigate(['pages/lst_personal']);
+      this.router.navigate(['pages/lst_personal_dti']);
     }
   }
 }
