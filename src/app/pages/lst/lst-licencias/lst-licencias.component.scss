@@ -1,0 +1,455 @@
+:host {
+  display: block;
+}
+
+/* ==========================================
+   CONTENEDOR
+========================================== */
+
+.licencias-page {
+  padding: 1.25rem 1.5rem;
+}
+
+/* ==========================================
+   ENCABEZADO
+========================================== */
+
+.licencias-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 1rem;
+
+  padding: 1.4rem 1.5rem;
+
+  background: linear-gradient(
+    110deg,
+    #198754,
+    #146c43
+  );
+
+  color: #ffffff;
+
+  border-radius: 0.8rem;
+  border-bottom: 4px solid #ff9800;
+
+  h3 {
+    font-size: 1.4rem;
+  }
+
+  p {
+    font-size: 0.85rem;
+    color: rgba(255, 255, 255, 0.85);
+  }
+}
+
+.header-icon {
+  flex-shrink: 0;
+
+  width: 52px;
+  height: 52px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  border-radius: 0.75rem;
+  background: rgba(255, 255, 255, 0.16);
+
+  color: #ffffff;
+  font-size: 1.6rem;
+}
+
+/* ==========================================
+   CARDS
+========================================== */
+
+.card {
+  border: 1px solid #e1e5e9;
+  border-radius: 0.8rem;
+  background: #ffffff;
+  overflow: hidden;
+}
+
+.card-body {
+  padding: 1.25rem;
+}
+
+.card-header {
+  padding: 1rem 1.25rem;
+  background: #f8fafc;
+  border-bottom: 1px solid #dee2e6;
+}
+
+.shadow-sm {
+  box-shadow:
+    0 2px 6px rgba(0, 0, 0, 0.05),
+    0 5px 16px rgba(0, 0, 0, 0.04) !important;
+}
+
+/* ==========================================
+   CAMPOS
+========================================== */
+
+.form-label {
+  color: #343a40;
+  font-size: 0.82rem;
+  font-weight: 600;
+  margin-bottom: 0.4rem;
+}
+
+.form-control,
+.form-select {
+  min-height: 40px;
+  border-radius: 0.45rem;
+  border-color: #ced4da;
+  font-size: 0.875rem;
+}
+
+.form-control:focus,
+.form-select:focus {
+  border-color: #198754;
+  box-shadow: 0 0 0 0.2rem rgba(25, 135, 84, 0.14);
+}
+
+.form-control::placeholder {
+  color: #8b949e;
+}
+
+fieldset {
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+
+/* ==========================================
+   BOTONES
+========================================== */
+
+.btn {
+  font-weight: 500;
+  font-size: 0.85rem;
+  border-radius: 0.45rem;
+
+  transition:
+    transform 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+.btn:not(:disabled):hover {
+  transform: translateY(-1px);
+}
+
+.btn-success {
+  box-shadow: 0 3px 8px rgba(25, 135, 84, 0.2);
+}
+
+.acciones-filtros {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+/* ==========================================
+   SELECTOR DE PERSONAL
+========================================== */
+
+.selector-personal {
+  border-left: 4px solid #198754;
+}
+
+.selector-personal .card-header {
+  background: #e9f5ee;
+  color: #146c43;
+}
+
+.selector-personal .table th {
+  font-size: 0.78rem;
+  white-space: nowrap;
+}
+
+/* ==========================================
+   CABECERA DEL LISTADO
+========================================== */
+
+.listado-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.listado-header h5 {
+  font-size: 1rem;
+  color: #212529;
+}
+
+.cantidad-registros {
+  min-width: 72px;
+  min-height: 34px;
+  width: auto;
+}
+
+/* ==========================================
+   TABLA
+========================================== */
+
+.table-responsive {
+  border-radius: 0.5rem;
+}
+
+.table {
+  margin-bottom: 0;
+}
+
+.tabla-licencias {
+  min-width: 1150px;
+}
+
+.tabla-licencias thead th {
+  padding: 0.85rem 0.65rem;
+
+  background: #212529;
+  color: #ffffff;
+
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.25px;
+  text-transform: uppercase;
+
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+.table tbody td {
+  padding: 0.85rem 0.65rem;
+
+  color: #343a40;
+  font-size: 0.82rem;
+  vertical-align: middle;
+}
+
+.table-hover tbody tr:hover {
+  background: #edf7f1;
+}
+
+/* ==========================================
+   PERSONAL
+========================================== */
+
+.columna-personal {
+  min-width: 190px;
+}
+
+.columna-personal small {
+  font-size: 0.75rem;
+  display: block;
+  margin-top: 0.2rem;
+}
+
+/* ==========================================
+   TIPO Y MOTIVO
+========================================== */
+
+.tipo-licencia {
+  min-width: 115px;
+  font-weight: 600;
+  font-size: 0.75rem !important;
+  color: #495057 !important;
+}
+
+.badge {
+  padding: 0.4rem 0.65rem;
+
+  border-radius: 50rem;
+
+  font-weight: 600;
+  font-size: 0.7rem;
+}
+
+.badge-motivo {
+  max-width: 180px;
+
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.45;
+}
+
+.badge-especial {
+  background: #6f42c1;
+  color: #ffffff;
+}
+
+.badge-extraordinaria {
+  background: #fd7e14;
+  color: #212529;
+}
+
+/* ==========================================
+   DIAS DISPONIBLES
+========================================== */
+
+.saldo-total {
+  color: #198754;
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+.saldo-total.sin-saldo {
+  color: #6c757d;
+}
+
+.saldo-total.saldo-inconsistente {
+  color: #dc3545;
+}
+
+.desglose-viaje {
+  display: block;
+
+  margin-top: 0.15rem;
+
+  font-size: 0.68rem;
+  font-weight: 600;
+
+  white-space: nowrap;
+}
+
+/* ==========================================
+   ACCIONES
+========================================== */
+
+.acciones-licencia {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.acciones-licencia .btn {
+  width: 33px;
+  height: 33px;
+
+  padding: 0;
+
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+}
+
+/* ==========================================
+   PAGINACION
+========================================== */
+
+.pie-tabla {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.pagination {
+  gap: 0.25rem;
+  flex-wrap: wrap;
+}
+
+.page-link {
+  min-width: 32px;
+
+  border: 1px solid #cbd5e1;
+  border-radius: 0.4rem !important;
+
+  font-size: 0.8rem;
+  text-align: center;
+
+  color: #198754;
+}
+
+.page-item.active .page-link {
+  background: #198754;
+  border-color: #198754;
+  color: #ffffff;
+}
+
+.page-item.disabled .page-link {
+  color: #adb5bd;
+}
+
+/* ==========================================
+   SIN RESULTADOS
+========================================== */
+
+.empty-state {
+  text-align: center;
+
+  padding: 3rem 1rem !important;
+
+  color: #6c757d !important;
+}
+
+/* ==========================================
+   RESPONSIVE
+========================================== */
+
+@media (max-width: 768px) {
+
+  .licencias-page {
+    padding: 0.75rem;
+  }
+
+  .licencias-header {
+    padding: 1rem;
+  }
+
+  .licencias-header h3 {
+    font-size: 1.2rem;
+  }
+
+  .card-body {
+    padding: 1rem;
+  }
+
+  .acciones-filtros {
+    align-items: stretch;
+  }
+
+  .pie-tabla {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
+
+@media (max-width: 576px) {
+
+  .licencias-page {
+    padding: 0.5rem;
+  }
+
+  .licencias-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .card-body {
+    padding: 0.85rem;
+  }
+
+  .header-icon {
+    width: 44px;
+    height: 44px;
+    font-size: 1.3rem;
+  }
+
+  .acciones-filtros > .btn {
+    width: 100%;
+  }
+
+  .listado-header h5 {
+    font-size: 0.9rem;
+  }
+}

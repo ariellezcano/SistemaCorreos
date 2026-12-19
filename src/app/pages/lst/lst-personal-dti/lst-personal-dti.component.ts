@@ -1,14 +1,12 @@
 import { Component, OnInit, ViewChild } from '@angular/core';
-
 import { Router } from '@angular/router';
-
 import { firstValueFrom } from 'rxjs';
-
 import Swal from 'sweetalert2';
 
 import { Utils } from 'src/app/utils/utils';
 
 import { FilPersonalDtiComponent } from '../../filtros/fil-personal-dti/fil-personal-dti.component';
+
 import { PersonalDTI } from 'src/app/modelos/componentes/personalDTI';
 import { PersonalDTIService } from 'src/app/services/componentes/personal-dti.service';
 
@@ -30,6 +28,10 @@ export class LstPersonalDtiComponent implements OnInit {
     private route: Router,
   ) {}
 
+  // ==========================================
+  // INICIALIZACION
+  // ==========================================
+
   ngOnInit(): void {
     const personal = Utils.getSession('personal');
 
@@ -44,17 +46,33 @@ export class LstPersonalDtiComponent implements OnInit {
     }
   }
 
+  // ==========================================
+  // RECIBIR LISTADO
+  // ==========================================
+
   doFound(event: PersonalDTI[]): void {
     this.items = event;
   }
+
+  // ==========================================
+  // AGREGAR / EDITAR
+  // ==========================================
 
   linkear(id: number = 0): void {
     this.route.navigateByUrl('pages/abm_personal_dti/' + id);
   }
 
+  // ==========================================
+  // VOLVER
+  // ==========================================
+
   back(): void {
     this.route.navigate(['pages/lst_personal_dti']);
   }
+
+  // ==========================================
+  // CONFIRMAR ELIMINACION
+  // ==========================================
 
   async eliminar(id: number): Promise<void> {
     const confirmacion = await Swal.fire({
@@ -82,6 +100,10 @@ export class LstPersonalDtiComponent implements OnInit {
     await this.eliminacion(id);
   }
 
+  // ==========================================
+  // ELIMINACION
+  // ==========================================
+
   async eliminacion(id: number): Promise<void> {
     try {
       const data = await firstValueFrom(this.wsdl.delete(id));
@@ -104,11 +126,17 @@ export class LstPersonalDtiComponent implements OnInit {
 
       Swal.fire({
         title: 'Error al eliminar el registro',
+
         text: error?.error?.message || 'Verifique e intente nuevamente.',
+
         icon: 'error',
       });
     }
   }
+
+  // ==========================================
+  // PERMISOS
+  // ==========================================
 
   puedeOperar(): boolean {
     return (
@@ -116,10 +144,6 @@ export class LstPersonalDtiComponent implements OnInit {
       this.rol === 'DEVELOPER' ||
       this.rol === 'ADMINISTRADOR'
     );
-  }
-
-  verLicencias(personal: PersonalDTI) {
-    this.route.navigateByUrl('pages/abm_licencias/' + personal.idPersonal);
   }
 
   puedeEliminar(): boolean {

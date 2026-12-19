@@ -1,162 +1,267 @@
 <div class="container my-5">
+
   <h2 class="fw-bold text-primary mb-4">
-    <i class="bi bi-speedometer2 me-2"></i> Panel principal
+
+    <i class="bi bi-speedometer2 me-2"></i>
+
+    Panel principal
+
   </h2>
 
   <div class="row g-4">
+
     <!-- USUARIOS -->
+
     <div
       class="col-md-6 col-lg-4"
       *ngIf="rol === 'DEVELOPER' || rol === 'MANAGER'"
     >
-      <div class="dashboard-card" (click)="irAUsuarios()">
+
+      <div
+        class="dashboard-card"
+        (click)="irAUsuarios()"
+      >
+
         <div class="icon bg-secondary">
+
           <i class="bi bi-people-fill"></i>
+
         </div>
+
         <h5>Usuarios</h5>
-        <p>Administración de usuarios habilitados para el uso del sistema</p>
+
+        <p>
+          Administración de usuarios habilitados
+          para el uso del sistema
+        </p>
+
       </div>
+
     </div>
 
     <!-- PERSONAL DTI -->
+
     <div
       class="col-md-6 col-lg-4"
       *ngIf="
-        rol === 'DEVELOPER' || rol === 'MANAGER' || rol === 'ADMINISTRADOR'
+        rol === 'DEVELOPER' ||
+        rol === 'MANAGER' ||
+        rol === 'ADMINISTRADOR'
       "
     >
-      <div class="dashboard-card" (click)="irAPersonalDTI()">
-        <div class="icon bg-primary">
-          <i class="bi bi-person-badge-fill"></i>
-        </div>
-        <h5>Personal DTI</h5>
-        <p>
-          Administración y gestión del personal perteneciente a la División
-          Tecnologías de la Información
-        </p>
-      </div>
-    </div>
 
-    <!-- CALENDARIO DE DIAS INHABILES -->
-    <div
-      class="col-md-6 col-lg-4"
-      *ngIf="rol === 'DEVELOPER' || rol === 'MANAGER'"
-    >
-      <a
-        class="dashboard-card calendario-card"
-        routerLink="/pages/abm_calendario_inhabil"
+      <div
+        class="dashboard-card"
+        (click)="irAPersonalDTI()"
       >
-        <div class="icon calendario-icon">
-          <i class="bi bi-calendar-check-fill"></i>
+
+        <div class="icon bg-primary">
+
+          <i class="bi bi-person-badge-fill"></i>
+
         </div>
 
-        <h5>Calendario de días inhábiles</h5>
+        <h5>Personal DTI</h5>
 
         <p>
-          Administración de feriados nacionales, provinciales, locales y
-          asuetos para el cálculo de licencias del personal.
+          Gestión integral del personal de la unidad,
+          licencias, servicios y grupos de turno.
         </p>
-      </a>
+
+      </div>
+
     </div>
 
     <!-- SISTEMAS -->
+
     <div class="col-md-6 col-lg-4">
-      <div class="dashboard-card" (click)="irASistemas()">
+
+      <div
+        class="dashboard-card"
+        (click)="irASistemas()"
+      >
+
         <div class="icon bg-primary">
+
           <i class="bi bi-diagram-3-fill"></i>
+
         </div>
+
         <h5>Sistemas</h5>
+
         <p>
-          Sistemas desarrollados en la dependencia para uso de las unidades
-          policiales
+          Sistemas desarrollados en la dependencia
+          para uso de las unidades policiales
         </p>
+
       </div>
+
     </div>
 
     <!-- CORREOS -->
+
     <div class="col-md-6 col-lg-4">
-      <div class="dashboard-card" (click)="IrACorreos()">
+
+      <div
+        class="dashboard-card"
+        (click)="IrACorreos()"
+      >
+
         <div class="icon bg-success">
+
           <i class="bi bi-envelope-paper-fill"></i>
+
         </div>
+
         <h5>Correos / Sistemas Federales</h5>
+
         <p>
-          Administración de cuentas de correo policial y altas en plataformas
-          nacionales
+          Administración de cuentas de correo policial
+          y altas en plataformas nacionales
         </p>
+
       </div>
+
     </div>
 
     <!-- CONEXIONES -->
+
     <div class="col-md-6 col-lg-4">
-      <div class="dashboard-card" (click)="irAConexiones()">
+
+      <div
+        class="dashboard-card"
+        (click)="irAConexiones()"
+      >
+
         <div class="icon bg-warning text-dark">
+
           <i class="bi bi-router-fill"></i>
+
         </div>
+
         <h5>Conexiones</h5>
-        <p>Conexiones y enlaces instalados en cada dependencia policial</p>
+
+        <p>
+          Conexiones y enlaces instalados
+          en cada dependencia policial
+        </p>
+
       </div>
+
     </div>
 
     <!-- INSUMOS -->
+
     <div class="col-md-6 col-lg-4">
-      <div class="dashboard-card" (click)="irAInsumos()">
+
+      <div
+        class="dashboard-card"
+        (click)="irAInsumos()"
+      >
+
         <div class="icon bg-danger">
+
           <i class="bi bi-box-seam-fill"></i>
+
         </div>
+
         <h5>Insumos</h5>
-        <p>Stock disponible en la unidad para provisión y control de insumos</p>
+
+        <p>
+          Stock disponible en la unidad
+          para provisión y control de insumos
+        </p>
+
       </div>
+
     </div>
 
     <!-- NOVEDADES DIARIAS -->
+
     <div class="col-md-6 col-lg-4">
-      <div class="dashboard-card" (click)="irANovedades()">
+
+      <div
+        class="dashboard-card"
+        (click)="irANovedades()"
+      >
+
         <div class="icon bg-info">
+
           <i class="bi bi-journal-text"></i>
+
         </div>
+
         <h5>Novedades diarias</h5>
+
         <p>
-          Registro y seguimiento de novedades surgidas diariamente en la unidad
+          Registro y seguimiento de novedades
+          surgidas diariamente en la unidad
         </p>
+
       </div>
+
     </div>
 
     <!-- REPORTES -->
+
     <div class="col-md-6 col-lg-4">
-      <div class="dashboard-card" (click)="irAReportes()">
+
+      <div
+        class="dashboard-card"
+        (click)="irAReportes()"
+      >
+
         <div class="icon bg-dark">
+
           <i class="bi bi-clipboard-data-fill"></i>
+
         </div>
+
         <h5>Reportes</h5>
+
         <p>
-          Generación y consulta de reportes estadísticos, operativos y
-          administrativos del sistema
+          Generación y consulta de reportes estadísticos,
+          operativos y administrativos del sistema
         </p>
+
       </div>
+
     </div>
 
     <!-- REPOSITORIO POLICIAL -->
+
     <div class="col-md-6 col-lg-4">
+
       <div
         class="dashboard-card repositorio-card"
         (click)="irARepositorioPolicial()"
       >
+
         <div class="icon repositorio-icon">
+
           <i class="bi bi-folder2-open"></i>
+
         </div>
 
         <h5>Repositorio Policial</h5>
 
         <p>
-          Acceso al repositorio policial para la consulta y gestión de archivos
+          Acceso al repositorio policial para la consulta
+          y gestión de archivos
         </p>
 
         <span class="repositorio-etiqueta">
+
           <i class="bi bi-shield-check me-1"></i>
+
           REPOSITORIO INSTITUCIONAL
+
         </span>
+
       </div>
+
     </div>
+
   </div>
+
 </div>

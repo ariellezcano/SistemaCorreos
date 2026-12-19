@@ -1,5 +1,6 @@
 import { NgModule } from '@angular/core';
 import { RouterModule, Routes } from '@angular/router';
+
 import { LstUsuariosComponent } from './lst/lst-usuarios/lst-usuarios.component';
 import { PagesComponent } from './pages.component';
 import { BusquedaPersonaComponent } from './componentes/busqueda-persona/busqueda-persona.component';
@@ -50,6 +51,9 @@ import { AbmPersonalDtiComponent } from './frm-abm/abm-personal-dti/abm-personal
 import { AbmLicenciasComponent } from './frm-abm/abm-licencias/abm-licencias.component';
 import { AbmDetalleLicenciasComponent } from './frm-abm/abm-detalle-licencias/abm-detalle-licencias.component';
 import { AbmCalendarioInhabilComponent } from './frm-abm/abm-calendario-inhabil/abm-calendario-inhabil.component';
+import { PanelSeleccionPersonalComponent } from './componentes/panel-seleccion-personal/panel-seleccion-personal.component';
+import { LstLicenciasComponent } from './lst/lst-licencias/lst-licencias.component';
+
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 
@@ -58,7 +62,12 @@ const routes: Routes = [
     path: '',
     component: PagesComponent,
     children: [
-      { path: '', redirectTo: 'principal', pathMatch: 'full' }, // Agregá esto
+      {
+        path: '',
+        redirectTo: 'principal',
+        pathMatch: 'full',
+      },
+
       {
         path: 'principal',
         component: PanelSeleccionComponent,
@@ -275,7 +284,20 @@ const routes: Routes = [
         canActivate: [AuthGuard],
       },
 
-      //PERSONAL DE LA DIVISION
+      // ==========================================
+      // PANEL DE PERSONAL DTI
+      // ==========================================
+
+      {
+        path: 'panel_personal',
+        component: PanelSeleccionPersonalComponent,
+        canActivate: [AuthGuard],
+      },
+
+      // ==========================================
+      // PERSONAL DE LA UNIDAD
+      // ==========================================
+
       {
         path: 'lst_personal_dti',
         component: LstPersonalDtiComponent,
@@ -287,7 +309,19 @@ const routes: Routes = [
         canActivate: [AuthGuard],
       },
 
-      //LICENCIAS DEL PERSONAL
+      // ==========================================
+      // LISTADO GENERAL DE LICENCIAS
+      // ==========================================
+
+      {
+        path: 'lst_licencias',
+        component: LstLicenciasComponent,
+        canActivate: [AuthGuard],
+      },
+
+      // ==========================================
+      // LICENCIAS INDIVIDUALES
+      // ==========================================
 
       {
         path: 'abm_licencias/:id',
@@ -299,16 +333,22 @@ const routes: Routes = [
         component: AbmDetalleLicenciasComponent,
         canActivate: [AuthGuard],
       },
+
+      // ==========================================
+      // CALENDARIO DE DIAS INHABILES
+      // ==========================================
+
       {
         path: 'abm_calendario_inhabil',
         component: AbmCalendarioInhabilComponent,
+        canActivate: [AuthGuard],
       },
     ],
   },
 ];
 
 @NgModule({
-  imports: [RouterModule.forChild(routes)], // ✅ forChild, no forRoot
+  imports: [RouterModule.forChild(routes)],
   exports: [RouterModule, CommonModule, FormsModule],
 })
 export class PagesRoutingModule {}

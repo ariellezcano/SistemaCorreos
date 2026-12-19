@@ -9,12 +9,12 @@ import { Utils } from 'src/app/utils/utils';
   styleUrls: ['./panel-seleccion.component.scss'],
 })
 export class PanelSeleccionComponent implements OnInit {
+  rol: string = '';
+
   constructor(
     private router: Router,
     private navbarService: NavbarService,
   ) {}
-
-  rol: string = '';
 
   ngOnInit(): void {
     const personalString = Utils.getSession('personal');
@@ -25,47 +25,51 @@ export class PanelSeleccionComponent implements OnInit {
     }
   }
 
-  irAUsuarios() {
+  irAUsuarios(): void {
     this.navbarService.setModo('usuarios');
     this.router.navigate(['/pages/lst_usuario']);
   }
 
-  IrACorreos() {
+  IrACorreos(): void {
     this.navbarService.setModo('correos');
     this.router.navigate(['/pages/lst_usuario_solicitante']);
   }
 
-  irASistemas() {
+  irASistemas(): void {
     this.navbarService.setModo('sistemas');
     this.router.navigate(['/pages/lst_sistemas']);
   }
 
-  volverAlPanel() {
+  volverAlPanel(): void {
     this.navbarService.setModo('principal');
     this.router.navigate(['/pages/principal']);
   }
 
-  irAConexiones() {
+  irAConexiones(): void {
     this.navbarService.setModo('conexiones');
     this.router.navigate(['/pages/lst_conexiones']);
   }
 
-  irAInsumos() {
+  irAInsumos(): void {
     this.navbarService.setModo('insumos');
     this.router.navigate(['/pages/lst_equipamientos']);
   }
 
-  irANovedades() {
+  irANovedades(): void {
     this.navbarService.setModo('novedades');
     this.router.navigate(['/pages/lst_novedadesDTI']);
   }
 
+  // ======================================================
+  // NUEVO PANEL DE PERSONAL DTI
+  // ======================================================
+
   irAPersonalDTI(): void {
     this.navbarService.setModo('personal');
-    this.router.navigate(['/pages/lst_personal_dti']);
+    this.router.navigate(['/pages/panel_personal']);
   }
 
-  irAReportes() {
+  irAReportes(): void {
     this.navbarService.setModo('reportes');
     this.router.navigate(['/pages/panel_reportes']);
   }
