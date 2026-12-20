@@ -10,7 +10,7 @@ import { Results } from 'src/app/modelos/results';
 
 import {
   LicenciasService,
-  FiltrosLicencias
+  FiltrosLicencias,
 } from 'src/app/services/componentes/licencias.service';
 
 import { PersonalDTIService } from 'src/app/services/componentes/personal-dti.service';
@@ -21,13 +21,10 @@ import { Utils } from 'src/app/utils/utils';
 @Component({
   selector: 'app-lst-licencias',
   templateUrl: './lst-licencias.component.html',
-  styleUrls: ['./lst-licencias.component.scss']
+  styleUrls: ['./lst-licencias.component.scss'],
 })
 export class LstLicenciasComponent implements OnInit {
-
-  // ==========================================
   // LISTADO GENERAL
-  // ==========================================
 
   licencias: Licencias[] = [];
   tiposLicencia: TipoLicencia[] = [];
@@ -54,12 +51,9 @@ export class LstLicenciasComponent implements OnInit {
   errorTipos = '';
 
   private solicitudListado = 0;
-
   private filtrosAplicados: FiltrosLicencias = {};
 
-  // ==========================================
   // SELECTOR DEL PERSONAL
-  // ==========================================
 
   mostrarSelectorPersonal = false;
 
@@ -82,7 +76,7 @@ export class LstLicenciasComponent implements OnInit {
     private personalService: PersonalDTIService,
     private tipoLicenciaService: TipoLicenciaService,
     private navbarService: NavbarService,
-    private router: Router
+    private router: Router,
   ) {}
 
   // ==========================================
@@ -90,14 +84,10 @@ export class LstLicenciasComponent implements OnInit {
   // ==========================================
 
   ngOnInit(): void {
-
     try {
-      const personal = JSON.parse(
-        Utils.getSession('personal') || '{}'
-      );
+      const personal = JSON.parse(Utils.getSession('personal') || '{}');
 
       this.rol = personal.rol || '';
-
     } catch {
       this.rol = '';
     }
@@ -106,11 +96,10 @@ export class LstLicenciasComponent implements OnInit {
       Swal.fire(
         'Acceso restringido',
         'No posee permisos para administrar licencias.',
-        'warning'
+        'warning',
       );
 
       this.router.navigate(['/pages/panel_personal']);
-
       return;
     }
 
@@ -120,35 +109,22 @@ export class LstLicenciasComponent implements OnInit {
     void this.listar();
   }
 
-  // ==========================================
-  // PERMISOS
-  // ==========================================
-
   puedeOperar(): boolean {
-    return [
-      'DEVELOPER',
-      'MANAGER',
-      'ADMINISTRADOR'
-    ].includes(this.rol);
+    return ['DEVELOPER', 'MANAGER', 'ADMINISTRADOR'].includes(this.rol);
   }
 
   // ==========================================
-  // LEER RESPUESTA DE LA API
+  // RESPUESTAS DE LA API
   // ==========================================
 
-  private leerRespuesta<T>(
-    respuesta: Results<T> | string
-  ): Results<T> {
-    return typeof respuesta === 'string'
-      ? JSON.parse(respuesta)
-      : respuesta;
+  private leerRespuesta<T>(respuesta: Results<T> | string): Results<T> {
+    return typeof respuesta === 'string' ? JSON.parse(respuesta) : respuesta;
   }
 
   private obtenerMensajeError(
     error: any,
-    mensajePredeterminado: string
+    mensajePredeterminado: string,
   ): string {
-
     if (error?.status === 401) {
       return 'La sesión no es válida o ha expirado.';
     }
@@ -163,45 +139,37 @@ export class LstLicenciasComponent implements OnInit {
           ? JSON.parse(error.error)
           : error?.error;
 
-      return resultado?.message || mensajePredeterminado;
-
+      return resultado?.message || error?.message || mensajePredeterminado;
     } catch {
       return mensajePredeterminado;
     }
   }
 
   // ==========================================
-  // CARGAR TIPOS DE LICENCIAS
+  // TIPOS DE LICENCIA
   // ==========================================
 
   async cargarTiposLicencia(): Promise<void> {
-
     this.cargandoTipos = true;
     this.errorTipos = '';
 
     try {
-      const re = await firstValueFrom(
-        this.tipoLicenciaService.getList()
-      );
+      const re = await firstValueFrom(this.tipoLicenciaService.getList());
 
-      const result =
-        this.leerRespuesta<TipoLicencia>(re);
+      const result = this.leerRespuesta<TipoLicencia>(re);
 
       if (result.code === '200') {
         this.tiposLicencia = result.data ?? [];
       } else {
         this.tiposLicencia = [];
-        this.errorTipos =
-          result.message || 'No se pudieron cargar los tipos.';
+        this.errorTipos = result.message || 'No se pudieron cargar los tipos.';
       }
-
     } catch (error) {
       console.error(error);
 
       this.tiposLicencia = [];
-      this.errorTipos =
-        'No se pudieron cargar los tipos de licencias.';
 
+      this.errorTipos = 'No se pudieron cargar los tipos de licencias.';
     } finally {
       this.cargandoTipos = false;
     }
@@ -212,7 +180,6 @@ export class LstLicenciasComponent implements OnInit {
   // ==========================================
 
   async listar(): Promise<void> {
-
     if (!this.puedeOperar()) {
       return;
     }
@@ -227,41 +194,30 @@ export class LstLicenciasComponent implements OnInit {
         this.wsdl.getListGeneral(
           this.pagina,
           this.cantidad,
-          this.filtrosAplicados
-        )
+          this.filtrosAplicados,
+        ),
       );
 
       if (solicitud !== this.solicitudListado) {
         return;
       }
 
-      const result =
-        this.leerRespuesta<Licencias>(re);
+      const result = this.leerRespuesta<Licencias>(re);
 
       if (result.code !== '200') {
         throw new Error(
-          result.message || 'No se pudieron obtener las licencias.'
+          result.message || 'No se pudieron obtener las licencias.',
         );
       }
 
       this.licencias = result.data ?? [];
+      this.totalRegistros = result.totalRegistros ?? 0;
+      this.totalPaginas = result.totalPaginas ?? 0;
 
-      this.totalRegistros =
-        result.totalRegistros ?? 0;
-
-      this.totalPaginas =
-        result.totalPaginas ?? 0;
-
-      // CORREGIR PAGINA CUANDO DEJA DE EXISTIR
-
-      if (
-        this.pagina > this.totalPaginas &&
-        this.totalPaginas > 0
-      ) {
+      if (this.pagina > this.totalPaginas && this.totalPaginas > 0) {
         this.pagina = this.totalPaginas;
 
         await this.listar();
-
         return;
       }
 
@@ -270,9 +226,7 @@ export class LstLicenciasComponent implements OnInit {
       }
 
       this.generarPaginas();
-
     } catch (error: any) {
-
       if (solicitud !== this.solicitudListado) {
         return;
       }
@@ -284,14 +238,11 @@ export class LstLicenciasComponent implements OnInit {
       this.totalPaginas = 0;
       this.paginas = [];
 
-      this.errorListado =
-        this.obtenerMensajeError(
-          error,
-          'No se pudo obtener el listado de licencias.'
-        );
-
+      this.errorListado = this.obtenerMensajeError(
+        error,
+        'No se pudo obtener el listado de licencias.',
+      );
     } finally {
-
       if (solicitud === this.solicitudListado) {
         this.cargando = false;
       }
@@ -299,11 +250,10 @@ export class LstLicenciasComponent implements OnInit {
   }
 
   // ==========================================
-  // APLICAR FILTROS
+  // FILTROS
   // ==========================================
 
   buscar(): void {
-
     if (this.procesando) {
       return;
     }
@@ -312,11 +262,7 @@ export class LstLicenciasComponent implements OnInit {
       this.anio !== null &&
       (!Number.isInteger(this.anio) || this.anio < 2000)
     ) {
-      Swal.fire(
-        'Atención',
-        'Debe ingresar un año válido.',
-        'warning'
-      );
+      Swal.fire('Atención', 'Debe ingresar un año válido.', 'warning');
 
       return;
     }
@@ -325,7 +271,7 @@ export class LstLicenciasComponent implements OnInit {
       filtro: this.busqueda,
       anio: this.anio,
       idTipoLicencia: this.idTipoLicencia,
-      estado: this.estado || null
+      estado: this.estado || null,
     };
 
     this.pagina = 1;
@@ -334,7 +280,6 @@ export class LstLicenciasComponent implements OnInit {
   }
 
   limpiarFiltros(): void {
-
     if (this.procesando) {
       return;
     }
@@ -351,9 +296,7 @@ export class LstLicenciasComponent implements OnInit {
   }
 
   cambiarCantidad(): void {
-
     this.pagina = 1;
-
     void this.listar();
   }
 
@@ -362,7 +305,6 @@ export class LstLicenciasComponent implements OnInit {
   // ==========================================
 
   cambiarPagina(pagina: number): void {
-
     if (
       this.cargando ||
       this.procesando ||
@@ -379,7 +321,6 @@ export class LstLicenciasComponent implements OnInit {
   }
 
   generarPaginas(): void {
-
     this.paginas = [];
 
     if (this.totalPaginas === 0) {
@@ -388,16 +329,10 @@ export class LstLicenciasComponent implements OnInit {
 
     const inicio = Math.max(
       1,
-      Math.min(
-        this.pagina - 2,
-        this.totalPaginas - 4
-      )
+      Math.min(this.pagina - 2, this.totalPaginas - 4),
     );
 
-    const fin = Math.min(
-      this.totalPaginas,
-      inicio + 4
-    );
+    const fin = Math.min(this.totalPaginas, inicio + 4);
 
     for (let i = inicio; i <= fin; i++) {
       this.paginas.push(i);
@@ -409,25 +344,23 @@ export class LstLicenciasComponent implements OnInit {
   // ==========================================
 
   esLicenciaAnual(licencia: Licencias): boolean {
-
-    const motivo =
-      licencia.descripcionMotivoLicencia;
+    const motivo = licencia.descripcionMotivoLicencia;
 
     if (motivo) {
-      return motivo.trim().toUpperCase()
-        === 'LICENCIA ANUAL';
+      return motivo.trim().toUpperCase() === 'LICENCIA ANUAL';
     }
 
     return licencia.tipoLicencia === 'ANUAL';
   }
 
   saldoOrdinario(licencia: Licencias): number {
-    return licencia.diasDisponibles ??
-      licencia.totalDias - (licencia.diasUtilizados ?? 0);
+    return (
+      licencia.diasDisponibles ??
+      licencia.totalDias - (licencia.diasUtilizados ?? 0)
+    );
   }
 
   saldoViaje(licencia: Licencias): number {
-
     if (!this.esLicenciaAnual(licencia)) {
       return 0;
     }
@@ -436,9 +369,7 @@ export class LstLicenciasComponent implements OnInit {
   }
 
   saldoTotal(licencia: Licencias): number {
-
-    return this.saldoOrdinario(licencia) +
-      this.saldoViaje(licencia);
+    return this.saldoOrdinario(licencia) + this.saldoViaje(licencia);
   }
 
   // ==========================================
@@ -446,15 +377,15 @@ export class LstLicenciasComponent implements OnInit {
   // ==========================================
 
   obtenerClaseMotivo(licencia: Licencias): string {
-
     const motivo = (
       licencia.descripcionMotivoLicencia ??
       licencia.tipoLicencia ??
       ''
-    ).trim().toUpperCase();
+    )
+      .trim()
+      .toUpperCase();
 
     switch (motivo) {
-
       case 'LICENCIA ANUAL':
       case 'ANUAL':
         return 'bg-primary';
@@ -477,9 +408,7 @@ export class LstLicenciasComponent implements OnInit {
   }
 
   obtenerClaseEstado(estado: string | null): string {
-
     switch (estado) {
-
       case 'ACTIVA':
         return 'bg-success';
 
@@ -498,11 +427,10 @@ export class LstLicenciasComponent implements OnInit {
   }
 
   // ==========================================
-  // SELECTOR DE PERSONAL
+  // NUEVA LICENCIA
   // ==========================================
 
   nuevaLicencia(): void {
-
     if (!this.puedeOperar() || this.procesando) {
       return;
     }
@@ -520,12 +448,12 @@ export class LstLicenciasComponent implements OnInit {
     void this.listarPersonal();
   }
 
-  async listarPersonal(): Promise<void> {
+  // ==========================================
+  // LISTAR PERSONAL
+  // ==========================================
 
-    if (
-      !this.puedeOperar() ||
-      !this.mostrarSelectorPersonal
-    ) {
+  async listarPersonal(): Promise<void> {
+    if (!this.puedeOperar() || !this.mostrarSelectorPersonal) {
       return;
     }
 
@@ -539,34 +467,26 @@ export class LstLicenciasComponent implements OnInit {
         this.personalService.getList(
           this.paginaPersonal,
           this.cantidadPersonal,
-          this.filtroPersonalAplicado
-        )
+          this.filtroPersonalAplicado,
+        ),
       );
 
       if (solicitud !== this.solicitudPersonal) {
         return;
       }
 
-      const result =
-        this.leerRespuesta<PersonalDTI>(re);
+      const result = this.leerRespuesta<PersonalDTI>(re);
 
       if (result.code !== '200') {
-        throw new Error(
-          result.message ||
-          'No se pudo cargar el personal.'
-        );
+        throw new Error(result.message || 'No se pudo cargar el personal.');
       }
 
       this.personal = result.data ?? [];
 
-      this.totalRegistrosPersonal =
-        result.totalRegistros ?? 0;
+      this.totalRegistrosPersonal = result.totalRegistros ?? 0;
 
-      this.totalPaginasPersonal =
-        result.totalPaginas ?? 0;
-
+      this.totalPaginasPersonal = result.totalPaginas ?? 0;
     } catch (error) {
-
       if (solicitud !== this.solicitudPersonal) {
         return;
       }
@@ -577,14 +497,11 @@ export class LstLicenciasComponent implements OnInit {
       this.totalRegistrosPersonal = 0;
       this.totalPaginasPersonal = 0;
 
-      this.errorPersonal =
-        this.obtenerMensajeError(
-          error,
-          'No se pudo obtener el personal de la unidad.'
-        );
-
+      this.errorPersonal = this.obtenerMensajeError(
+        error,
+        'No se pudo obtener el personal de la unidad.',
+      );
     } finally {
-
       if (solicitud === this.solicitudPersonal) {
         this.cargandoPersonal = false;
       }
@@ -592,9 +509,7 @@ export class LstLicenciasComponent implements OnInit {
   }
 
   buscarPersonal(): void {
-
-    this.filtroPersonalAplicado =
-      this.busquedaPersonal.trim();
+    this.filtroPersonalAplicado = this.busquedaPersonal.trim();
 
     this.paginaPersonal = 1;
 
@@ -602,7 +517,6 @@ export class LstLicenciasComponent implements OnInit {
   }
 
   cambiarPaginaPersonal(pagina: number): void {
-
     if (
       this.cargandoPersonal ||
       pagina < 1 ||
@@ -617,7 +531,6 @@ export class LstLicenciasComponent implements OnInit {
   }
 
   cerrarSelectorPersonal(): void {
-
     ++this.solicitudPersonal;
 
     this.mostrarSelectorPersonal = false;
@@ -626,56 +539,54 @@ export class LstLicenciasComponent implements OnInit {
     this.errorPersonal = '';
   }
 
-  seleccionarPersonal(persona: PersonalDTI): void {
+  // ==========================================
+  // ABRIR FORMULARIO DE NUEVA LICENCIA
+  // ==========================================
 
+  seleccionarPersonal(persona: PersonalDTI): void {
     if (
       !this.puedeOperar() ||
+      this.procesando ||
       !persona.activo ||
       persona.idPersonal <= 0
     ) {
       return;
     }
 
-    this.router.navigate(
-      ['/pages/abm_licencias', persona.idPersonal],
-      {
-        queryParams: {
-          origen: 'general',
-          accion: 'nueva'
-        }
-      }
-    );
+    this.router.navigate(['/pages/abm_licencias', persona.idPersonal], {
+      queryParams: {
+        origen: 'general',
+        accion: 'nueva',
+      },
+    });
   }
 
   // ==========================================
-  // ADMINISTRAR LICENCIAS INDIVIDUALES
+  // EDITAR LICENCIA DIRECTAMENTE
   // ==========================================
 
-  administrarLicencias(licencia: Licencias): void {
-
-    if (!this.puedeOperar()) {
+  editarLicencia(licencia: Licencias): void {
+    if (!this.puedeOperar() || this.procesando || !licencia.activo) {
       return;
     }
 
     if (!licencia.personal) {
-
       Swal.fire(
         'Atención',
         'Esta licencia no tiene un personal asociado.',
-        'warning'
+        'warning',
       );
 
       return;
     }
 
-    this.router.navigate(
-      ['/pages/abm_licencias', licencia.personal],
-      {
-        queryParams: {
-          origen: 'general'
-        }
-      }
-    );
+    this.router.navigate(['/pages/abm_licencias', licencia.personal], {
+      queryParams: {
+        origen: 'general',
+        accion: 'editar',
+        idLicencia: licencia.idLicencia,
+      },
+    });
   }
 
   // ==========================================
@@ -683,8 +594,7 @@ export class LstLicenciasComponent implements OnInit {
   // ==========================================
 
   verDetalle(licencia: Licencias): void {
-
-    if (!this.puedeOperar()) {
+    if (!this.puedeOperar() || this.procesando) {
       return;
     }
 
@@ -692,9 +602,9 @@ export class LstLicenciasComponent implements OnInit {
       ['/pages/abm_detalle_licencias', licencia.idLicencia],
       {
         queryParams: {
-          origen: 'general'
-        }
-      }
+          origen: 'general',
+        },
+      },
     );
   }
 
@@ -702,24 +612,15 @@ export class LstLicenciasComponent implements OnInit {
   // ANULAR LICENCIA
   // ==========================================
 
-  async anularLicencia(
-    licencia: Licencias
-  ): Promise<void> {
-
-    if (
-      !this.puedeOperar() ||
-      this.procesando ||
-      !licencia.activo
-    ) {
+  async anularLicencia(licencia: Licencias): Promise<void> {
+    if (!this.puedeOperar() || this.procesando || !licencia.activo) {
       return;
     }
 
     this.procesando = true;
 
     try {
-
       const confirmacion = await Swal.fire({
-
         title: '¿Anular licencia?',
 
         text:
@@ -728,36 +629,23 @@ export class LstLicenciasComponent implements OnInit {
           `${licencia.nombrePersonal || ''}.`,
 
         icon: 'warning',
-
         showCancelButton: true,
-
         confirmButtonText: 'Sí, anular',
-
         cancelButtonText: 'Cancelar',
-
         confirmButtonColor: '#dc3545',
-
-        cancelButtonColor: '#6c757d'
-
+        cancelButtonColor: '#6c757d',
       });
 
       if (!confirmacion.isConfirmed) {
         return;
       }
 
-      const re = await firstValueFrom(
-        this.wsdl.delete(licencia.idLicencia)
-      );
+      const re = await firstValueFrom(this.wsdl.delete(licencia.idLicencia));
 
-      const result =
-        this.leerRespuesta<Licencias>(re);
+      const result = this.leerRespuesta<Licencias>(re);
 
       if (result.code === '200') {
-
-        if (
-          this.licencias.length === 1 &&
-          this.pagina > 1
-        ) {
+        if (this.licencias.length === 1 && this.pagina > 1) {
           this.pagina--;
         }
 
@@ -767,31 +655,23 @@ export class LstLicenciasComponent implements OnInit {
           icon: 'success',
           title: 'Licencia anulada correctamente',
           timer: 1500,
-          showConfirmButton: false
+          showConfirmButton: false,
         });
-
       } else {
-
         Swal.fire(
           'Atención',
           result.message || 'No se pudo anular la licencia.',
-          'warning'
+          'warning',
         );
       }
-
     } catch (error) {
-
       console.error(error);
 
       Swal.fire(
         'Error',
-        this.obtenerMensajeError(
-          error,
-          'No se pudo anular la licencia.'
-        ),
-        'error'
+        this.obtenerMensajeError(error, 'No se pudo anular la licencia.'),
+        'error',
       );
-
     } finally {
       this.procesando = false;
     }
@@ -802,9 +682,6 @@ export class LstLicenciasComponent implements OnInit {
   // ==========================================
 
   volver(): void {
-
-    this.router.navigate([
-      '/pages/panel_personal'
-    ]);
+    this.router.navigate(['/pages/panel_personal']);
   }
 }

@@ -10,7 +10,6 @@
 
         <div>
           <h3 class="mb-1 fw-bold">Licencias DTI</h3>
-
           <p class="mb-0">
             Administración de licencias del personal de la unidad.
           </p>
@@ -30,10 +29,8 @@
     <div class="card-body">
       <fieldset [disabled]="procesando">
         <div class="row g-3 align-items-end">
-          <!-- BUSQUEDA -->
-
           <div class="col-12 col-lg-4">
-            <label class="form-label"> Buscar licencia </label>
+            <label class="form-label">Buscar licencia</label>
 
             <input
               type="text"
@@ -44,10 +41,8 @@
             />
           </div>
 
-          <!-- AÑO -->
-
           <div class="col-6 col-lg-2">
-            <label class="form-label"> Año </label>
+            <label class="form-label">Año</label>
 
             <input
               type="number"
@@ -60,10 +55,8 @@
             />
           </div>
 
-          <!-- TIPO DE LICENCIA -->
-
           <div class="col-6 col-lg-3">
-            <label class="form-label"> Tipo de licencia </label>
+            <label class="form-label">Tipo de licencia</label>
 
             <select
               class="form-select"
@@ -81,18 +74,13 @@
             </select>
           </div>
 
-          <!-- ESTADO -->
-
           <div class="col-12 col-lg-3">
-            <label class="form-label"> Estado </label>
+            <label class="form-label">Estado</label>
 
             <select class="form-select" [(ngModel)]="estado">
               <option value="">Todos</option>
-
               <option value="ACTIVA">Activa</option>
-
               <option value="FINALIZADA">Finalizada</option>
-
               <option value="PENDIENTE">Pendiente</option>
             </select>
           </div>
@@ -101,8 +89,6 @@
         <div class="alert alert-warning mt-3 mb-0 py-2" *ngIf="errorTipos">
           {{ errorTipos }}
         </div>
-
-        <!-- BOTONES -->
 
         <div class="acciones-filtros mt-3">
           <div class="d-flex flex-wrap gap-2">
@@ -150,7 +136,6 @@
     <div class="card-header d-flex justify-content-between align-items-center">
       <strong>
         <i class="bi bi-person-badge me-2"></i>
-
         Seleccionar personal para registrar licencia
       </strong>
 
@@ -179,7 +164,6 @@
           [disabled]="cargandoPersonal"
         >
           <i class="bi bi-search me-1"></i>
-
           Buscar personal
         </button>
       </div>
@@ -193,11 +177,8 @@
           <thead class="table-light">
             <tr>
               <th>Apellido y nombre</th>
-
               <th>DNI</th>
-
               <th>Jerarquía</th>
-
               <th class="text-center">Acción</th>
             </tr>
           </thead>
@@ -206,7 +187,6 @@
             <tr *ngIf="cargandoPersonal">
               <td colspan="4" class="text-center py-4">
                 <span class="spinner-border spinner-border-sm me-2"></span>
-
                 Cargando personal...
               </td>
             </tr>
@@ -214,26 +194,21 @@
             <ng-container *ngIf="!cargandoPersonal">
               <tr *ngFor="let persona of personal">
                 <td class="fw-semibold">
-                  {{ persona.apellido }},
-                  {{ persona.nombre }}
+                  {{ persona.apellido }}, {{ persona.nombre }}
                 </td>
 
-                <td>
-                  {{ persona.dni }}
-                </td>
+                <td>{{ persona.dni }}</td>
 
-                <td>
-                  {{ persona.jerarquia }}
-                </td>
+                <td>{{ persona.jerarquia }}</td>
 
                 <td class="text-center">
                   <button
                     type="button"
                     class="btn btn-sm btn-outline-success"
                     (click)="seleccionarPersonal(persona)"
+                    [disabled]="procesando"
                   >
                     <i class="bi bi-check-circle me-1"></i>
-
                     Seleccionar
                   </button>
                 </td>
@@ -253,9 +228,7 @@
 
       <div class="pie-tabla mt-3">
         <small class="text-muted">
-          Total de personas:
-
-          {{ totalRegistrosPersonal }}
+          Total de personas: {{ totalRegistrosPersonal }}
         </small>
 
         <div
@@ -295,7 +268,6 @@
       <div>
         <h5 class="mb-1 fw-bold">
           <i class="bi bi-list-ul me-2"></i>
-
           Listado general de licencias
         </h5>
 
@@ -305,7 +277,7 @@
       </div>
 
       <div class="d-flex align-items-center gap-2">
-        <small class="text-muted"> Mostrar: </small>
+        <small class="text-muted">Mostrar:</small>
 
         <select
           class="form-select form-select-sm cantidad-registros"
@@ -314,11 +286,8 @@
           [disabled]="cargando || procesando"
         >
           <option [ngValue]="10">10</option>
-
           <option [ngValue]="25">25</option>
-
           <option [ngValue]="50">50</option>
-
           <option [ngValue]="100">100</option>
         </select>
       </div>
@@ -347,36 +316,23 @@
           <thead class="table-dark">
             <tr>
               <th>Personal</th>
-
               <th>Año</th>
-
               <th>Tipo</th>
-
               <th>Motivo</th>
-
               <th>Expediente</th>
-
               <th class="text-center">Aviso viaje</th>
-
               <th class="text-center">Otorgados</th>
-
               <th class="text-center">Utilizados</th>
-
               <th class="text-center">Disponibles</th>
-
               <th class="text-center">Estado</th>
-
               <th class="text-center">Acciones</th>
             </tr>
           </thead>
 
           <tbody>
-            <!-- CARGANDO -->
-
             <tr *ngIf="cargando">
               <td colspan="11" class="empty-state">
                 <div class="spinner-border text-primary mb-2"></div>
-
                 <div>Cargando licencias...</div>
               </td>
             </tr>
@@ -503,27 +459,35 @@
 
                 <td class="text-center">
                   <div class="acciones-licencia">
+                    <!-- VER DETALLE -->
+
                     <button
                       type="button"
                       class="btn btn-sm btn-outline-primary"
-                      title="Ver detalle de licencia"
-                      aria-label="Ver detalle de licencia"
+                      title="Ver períodos y fraccionamientos"
+                      aria-label="Ver períodos y fraccionamientos"
                       (click)="verDetalle(licencia)"
                       [disabled]="procesando"
                     >
                       <i class="bi bi-eye"></i>
                     </button>
 
+                    <!-- EDITAR LICENCIA -->
+
                     <button
                       type="button"
                       class="btn btn-sm btn-outline-secondary"
-                      title="Administrar licencias del personal"
-                      aria-label="Administrar licencias del personal"
-                      (click)="administrarLicencias(licencia)"
-                      [disabled]="procesando || !licencia.personal"
+                      title="Editar licencia"
+                      aria-label="Editar licencia"
+                      (click)="editarLicencia(licencia)"
+                      [disabled]="
+                        procesando || !licencia.activo || !licencia.personal
+                      "
                     >
-                      <i class="bi bi-folder2-open"></i>
+                      <i class="bi bi-pencil-square"></i>
                     </button>
+
+                    <!-- ANULAR LICENCIA -->
 
                     <button
                       type="button"
@@ -562,7 +526,6 @@
       <div class="pie-tabla mt-3">
         <small class="text-muted">
           Total de registros:
-
           <strong>{{ totalRegistros }}</strong>
 
           <span *ngIf="totalPaginas > 0">

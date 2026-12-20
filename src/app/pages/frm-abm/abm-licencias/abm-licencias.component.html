@@ -3,7 +3,15 @@
 
   <div class="d-flex justify-content-between align-items-center mb-3">
     <div>
-      <h4 class="mb-1">Licencias</h4>
+      <h4 class="mb-1">
+        {{
+          modoFormularioDirecto
+            ? accionDirecta === "editar"
+              ? "Editar licencia"
+              : "Nueva licencia"
+            : "Licencias"
+        }}
+      </h4>
 
       <small class="text-muted" *ngIf="personal">
         {{ personal?.apellido }}, {{ personal?.nombre }} - DNI:
@@ -11,19 +19,46 @@
       </small>
     </div>
 
-    <button type="button" class="btn btn-secondary" (click)="volver()">
+    <button
+      type="button"
+      class="btn btn-secondary"
+      (click)="volver()"
+      [disabled]="guardando"
+    >
       <i class="bi bi-arrow-left"></i>
       Volver
     </button>
   </div>
 
-  <!-- BUSCADOR + NUEVA LICENCIA -->
+  <!-- CARGA INICIAL DEL FORMULARIO DIRECTO -->
 
-  <div class="card shadow-sm mb-3">
+  <div
+    class="card shadow-sm mb-3"
+    *ngIf="modoFormularioDirecto && cargandoInicial"
+  >
+    <div class="card-body text-center py-4">
+      <div class="spinner-border text-primary mb-2" role="status"></div>
+
+      <div class="text-muted">Cargando formulario de licencia...</div>
+    </div>
+  </div>
+
+  <!-- ERROR INICIAL -->
+
+  <div class="alert alert-danger" *ngIf="modoFormularioDirecto && errorInicial">
+    <i class="bi bi-exclamation-circle me-2"></i>
+
+    {{ errorInicial }}
+  </div>
+
+  <!-- BUSCADOR Y NUEVA LICENCIA -->
+  <!-- SOLAMENTE EN EL LISTADO INDIVIDUAL -->
+
+  <div class="card shadow-sm mb-3" *ngIf="!modoFormularioDirecto">
     <div class="card-body">
       <div class="row align-items-end">
         <div class="col-md-6">
-          <label class="form-label"> Buscar </label>
+          <label class="form-label">Buscar</label>
 
           <div class="input-group">
             <input
@@ -59,9 +94,12 @@
     </div>
   </div>
 
-  <!-- FORMULARIO LICENCIA -->
+  <!-- FORMULARIO -->
 
-  <div class="card shadow-sm mb-3" *ngIf="mostrarFormulario">
+  <div
+    class="card shadow-sm mb-3"
+    *ngIf="mostrarFormulario && !cargandoInicial"
+  >
     <div class="card-header bg-light">
       <div class="d-flex justify-content-between align-items-center">
         <strong>
@@ -250,7 +288,7 @@
           </div>
         </div>
 
-        <!-- DIAS Y AVISO DE VIAJE -->
+        <!-- DIAS Y VIAJE -->
 
         <div class="row">
           <!-- TOTAL DIAS -->
@@ -287,7 +325,7 @@
             </small>
           </div>
 
-          <!-- DIAS UTILIZADOS AL EDITAR -->
+          <!-- DIAS UTILIZADOS -->
 
           <div class="col-md-3 mb-3" *ngIf="editando">
             <label class="form-label"> Días utilizados </label>
@@ -300,10 +338,10 @@
             />
           </div>
 
-          <!-- DIAS DISPONIBLES AL EDITAR -->
+          <!-- DIAS DISPONIBLES -->
 
           <div class="col-md-3 mb-3" *ngIf="editando">
-            <label class="form-label"> Días disponibles </label>
+            <label class="form-label"> Días ordinarios disponibles </label>
 
             <input
               type="number"
@@ -353,6 +391,7 @@
           (click)="guardarLicencia()"
           [disabled]="
             guardando ||
+            cargandoInicial ||
             cargandoTipos ||
             cargandoMotivos ||
             !motivoSeleccionado ||
@@ -375,51 +414,38 @@
     </div>
   </div>
 
-  <!-- TABLA -->
+  <!-- LISTADO INDIVIDUAL -->
+  <!-- OCULTO EN EL MODO DE FORMULARIO DIRECTO -->
 
-  <div class="card shadow-sm">
+  <div class="card shadow-sm" *ngIf="!modoFormularioDirecto">
     <div class="card-body">
       <div class="table-responsive">
         <table class="table table-striped table-hover align-middle">
           <thead class="table-dark">
             <tr>
               <th>Año</th>
-
               <th>Tipo</th>
-
               <th>Motivo</th>
-
               <th class="text-center">Aviso viaje</th>
-
               <th>Expediente</th>
-
               <th class="text-center">Total días</th>
-
               <th class="text-center">Utilizados</th>
-
               <th class="text-center">Disponibles</th>
-
               <th class="text-center">Acciones</th>
             </tr>
           </thead>
 
           <tbody>
             <tr *ngFor="let licencia of licencias">
-              <!-- AÑO -->
-
               <td>
                 {{ licencia.anio }}
               </td>
-
-              <!-- TIPO DE LICENCIA -->
 
               <td>
                 <span class="tipo-licencia-texto">
                   {{ licencia.descripcionTipoLicencia || "-" }}
                 </span>
               </td>
-
-              <!-- MOTIVO DE LICENCIA -->
 
               <td>
                 <span
@@ -433,8 +459,6 @@
                   }}
                 </span>
               </td>
-
-              <!-- AVISO DE VIAJE -->
 
               <td class="text-center">
                 <ng-container
@@ -455,25 +479,17 @@
                 </ng-template>
               </td>
 
-              <!-- EXPEDIENTE -->
-
               <td>
                 {{ licencia.nroExpte || "-" }}
               </td>
-
-              <!-- TOTAL DIAS -->
 
               <td class="text-center">
                 {{ licencia.totalDias }}
               </td>
 
-              <!-- DIAS UTILIZADOS -->
-
               <td class="text-center">
                 {{ licencia.diasUtilizados ?? 0 }}
               </td>
-
-              <!-- DIAS DISPONIBLES -->
 
               <td class="text-center">
                 <span class="fw-bold">
@@ -487,17 +503,12 @@
                   "
                   class="text-success fw-bold ms-1"
                 >
-                  + {{ licencia.diasViajeDisponibles }}
-                  de viaje
+                  + {{ licencia.diasViajeDisponibles }} de viaje
                 </span>
               </td>
 
-              <!-- ACCIONES -->
-
               <td class="text-center">
                 <div class="btn-group btn-group-sm" role="group">
-                  <!-- VER DETALLE -->
-
                   <button
                     type="button"
                     class="btn btn-outline-primary"
@@ -508,8 +519,6 @@
                     <i class="bi bi-eye"></i>
                   </button>
 
-                  <!-- EDITAR -->
-
                   <button
                     type="button"
                     class="btn btn-outline-secondary"
@@ -519,8 +528,6 @@
                   >
                     <i class="bi bi-pencil"></i>
                   </button>
-
-                  <!-- ANULAR -->
 
                   <button
                     type="button"
@@ -535,8 +542,6 @@
               </td>
             </tr>
 
-            <!-- SIN RESULTADOS -->
-
             <tr *ngIf="licencias.length === 0">
               <td colspan="9" class="text-center text-muted py-4">
                 No se encontraron licencias.
@@ -546,22 +551,15 @@
         </table>
       </div>
 
-      <!-- PIE DE TABLA -->
+      <!-- PIE Y PAGINACION -->
 
       <div class="d-flex justify-content-between align-items-center mt-3">
-        <div>
-          <small class="text-muted">
-            Total registros:
-            {{ totalRegistros }}
-          </small>
-        </div>
-
-        <!-- PAGINACION -->
+        <small class="text-muted">
+          Total registros: {{ totalRegistros }}
+        </small>
 
         <nav *ngIf="totalPaginas > 1">
           <ul class="pagination pagination-sm mb-0">
-            <!-- ANTERIOR -->
-
             <li class="page-item" [class.disabled]="pagina === 1">
               <button
                 class="page-link"
@@ -572,8 +570,6 @@
                 Anterior
               </button>
             </li>
-
-            <!-- PAGINAS -->
 
             <li
               class="page-item"
@@ -588,8 +584,6 @@
                 {{ p }}
               </button>
             </li>
-
-            <!-- SIGUIENTE -->
 
             <li class="page-item" [class.disabled]="pagina === totalPaginas">
               <button
