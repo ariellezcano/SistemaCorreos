@@ -1,0 +1,708 @@
+<div class="container-fluid grupos-page my-4 px-lg-5">
+  <!-- ENCABEZADO -->
+
+  <div class="page-header mb-4">
+    <div class="d-flex align-items-center gap-3">
+      <div class="header-icon">
+        <i class="bi bi-people-fill"></i>
+      </div>
+
+      <div>
+        <h2 class="mb-1 fw-bold">Grupos de turno</h2>
+
+        <p class="text-muted mb-0">
+          Administración de integrantes y orden de rotación.
+        </p>
+      </div>
+    </div>
+
+    <button type="button" class="btn btn-outline-secondary" (click)="volver()">
+      <i class="bi bi-arrow-left me-2"></i>
+      Volver
+    </button>
+  </div>
+
+  <!-- SIN PERMISOS -->
+
+  <div class="alert alert-warning" *ngIf="!puedeOperar()">
+    <i class="bi bi-shield-exclamation me-2"></i>
+
+    No posee permisos para administrar grupos de turno.
+  </div>
+
+  <ng-container *ngIf="puedeOperar()">
+    <!-- CONTADORES -->
+
+    <div class="row g-3 mb-4">
+      <div class="col-md-4">
+        <div class="stat-card">
+          <div class="stat-icon bg-primary">
+            <i class="bi bi-people-fill"></i>
+          </div>
+
+          <div>
+            <span>Grupos activos</span>
+            <h3>{{ totalGrupos }}</h3>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-md-4">
+        <div class="stat-card">
+          <div class="stat-icon bg-success">
+            <i class="bi bi-person-check-fill"></i>
+          </div>
+
+          <div>
+            <span>Personal asignado</span>
+            <h3>{{ totalIntegrantes }}</h3>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-md-4">
+        <div class="stat-card">
+          <div class="stat-icon bg-warning text-dark">
+            <i class="bi bi-person-dash-fill"></i>
+          </div>
+
+          <div>
+            <span>Personal sin grupo</span>
+            <h3>{{ totalDisponibles }}</h3>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- BARRA DE HERRAMIENTAS -->
+
+    <div class="toolbar mb-4">
+      <div class="form-check form-switch">
+        <input
+          type="checkbox"
+          class="form-check-input"
+          id="incluirInactivos"
+          [(ngModel)]="incluirInactivos"
+          (ngModelChange)="cambiarInactivos()"
+          [disabled]="cargando"
+        />
+
+        <label class="form-check-label" for="incluirInactivos">
+          Mostrar grupos inactivos
+        </label>
+      </div>
+
+      <div class="toolbar-actions">
+        <button
+          type="button"
+          class="btn btn-outline-secondary"
+          (click)="listar()"
+          [disabled]="cargando"
+        >
+          <i class="bi bi-arrow-clockwise me-2"></i>
+          Actualizar
+        </button>
+
+        <button
+          type="button"
+          class="btn btn-primary"
+          (click)="nuevoGrupo()"
+          [disabled]="cargando"
+        >
+          <i class="bi bi-plus-circle me-2"></i>
+          Nuevo grupo
+        </button>
+      </div>
+    </div>
+
+    <!-- CARGANDO -->
+
+    <div
+      class="alert alert-info d-flex align-items-center gap-2"
+      *ngIf="cargando"
+    >
+      <span class="spinner-border spinner-border-sm"></span>
+
+      Procesando información...
+    </div>
+
+    <!-- FORMULARIO DE GRUPO -->
+
+    <div class="card form-card mb-4" *ngIf="mostrarFormularioGrupo">
+      <div class="card-header">
+        <i class="bi bi-people-fill me-2"></i>
+
+        {{ editandoGrupo ? "Editar grupo" : "Nuevo grupo de turno" }}
+      </div>
+
+      <div class="card-body">
+        <form #formGrupo="ngForm" (ngSubmit)="guardarGrupo()" class="row g-3">
+          <!-- NOMBRE -->
+
+          <div class="col-md-8">
+            <label class="form-label fw-semibold" for="nombreGrupo">
+              Nombre del grupo *
+            </label>
+
+            <input
+              id="nombreGrupo"
+              type="text"
+              class="form-control text-uppercase"
+              name="nombre"
+              [(ngModel)]="grupo.nombre"
+              maxlength="50"
+              required
+            />
+          </div>
+
+          <!-- ORDEN -->
+
+          <div class="col-md-4">
+            <label class="form-label fw-semibold" for="ordenGrupo">
+              Orden de rotación *
+            </label>
+
+            <input
+              id="ordenGrupo"
+              type="number"
+              class="form-control"
+              name="orden"
+              [(ngModel)]="grupo.orden"
+              min="1"
+              step="1"
+              required
+            />
+          </div>
+
+          <!-- DESCRIPCION -->
+
+          <div class="col-12">
+            <label class="form-label fw-semibold" for="descripcionGrupo">
+              Descripción
+            </label>
+
+            <textarea
+              id="descripcionGrupo"
+              class="form-control"
+              name="descripcion"
+              [(ngModel)]="grupo.descripcion"
+              maxlength="200"
+              rows="2"
+              placeholder="Descripción del grupo de turno"
+            ></textarea>
+          </div>
+
+          <!-- BOTONES -->
+
+          <div class="col-12 d-flex justify-content-end gap-2">
+            <button
+              type="button"
+              class="btn btn-outline-secondary"
+              (click)="cancelarFormularioGrupo()"
+              [disabled]="cargando"
+            >
+              Cancelar
+            </button>
+
+            <button
+              type="submit"
+              class="btn btn-success"
+              [disabled]="formGrupo.invalid || cargando"
+            >
+              <i class="bi bi-save me-2"></i>
+              Guardar grupo
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- TARJETAS DE GRUPOS -->
+
+    <div class="row g-3 mb-4">
+      <div class="col-sm-6 col-lg-4 col-xl-3" *ngFor="let item of grupos">
+        <button
+          type="button"
+          class="group-card"
+          [class.selected]="
+            grupoSeleccionado?.idGrupoTurno === item.idGrupoTurno
+          "
+          [class.inactive-group]="!item.activo"
+          [disabled]="cargando"
+          (click)="seleccionarGrupo(item)"
+        >
+          <div class="d-flex justify-content-between align-items-start">
+            <div class="group-icon">
+              <i class="bi bi-people-fill"></i>
+            </div>
+
+            <span
+              class="badge"
+              [ngClass]="item.activo ? 'bg-success' : 'bg-secondary'"
+            >
+              {{ item.activo ? "ACTIVO" : "INACTIVO" }}
+            </span>
+          </div>
+
+          <h5>{{ item.nombre }}</h5>
+
+          <small class="group-order">
+            Orden de rotación: {{ item.orden }}
+          </small>
+
+          <div class="group-counter">
+            <span>
+              <i class="bi bi-person-fill me-1"></i>
+
+              {{ item.totalIntegrantes }} integrantes activos
+            </span>
+
+            <i class="bi bi-chevron-right"></i>
+          </div>
+        </button>
+      </div>
+    </div>
+
+    <!-- SIN GRUPOS -->
+
+    <div class="empty-state" *ngIf="grupos.length === 0 && !cargando">
+      <i class="bi bi-people"></i>
+
+      <h5>No se encontraron grupos</h5>
+
+      <p>Creá un grupo de turno para comenzar.</p>
+    </div>
+
+    <!-- DETALLE DEL GRUPO -->
+
+    <div class="card detail-card" *ngIf="grupoSeleccionado as seleccionado">
+      <!-- CABECERA -->
+
+      <div class="detail-header">
+        <div>
+          <h4 class="mb-1">
+            <i class="bi bi-people-fill me-2"></i>
+
+            {{ seleccionado.nombre }}
+          </h4>
+
+          <div class="small">Orden de rotación: {{ seleccionado.orden }}</div>
+        </div>
+
+        <div class="d-flex flex-wrap gap-2">
+          <button
+            type="button"
+            class="btn btn-light btn-sm"
+            *ngIf="seleccionado.activo"
+            (click)="editarGrupo(seleccionado)"
+            [disabled]="cargando"
+          >
+            <i class="bi bi-pencil-square me-1"></i>
+
+            Editar grupo
+          </button>
+
+          <button
+            type="button"
+            class="btn btn-outline-light btn-sm"
+            *ngIf="seleccionado.activo && puedeEliminar()"
+            (click)="eliminarGrupo(seleccionado)"
+            [disabled]="cargando"
+          >
+            <i class="bi bi-trash me-1"></i>
+
+            Desactivar
+          </button>
+        </div>
+      </div>
+
+      <!-- CUERPO -->
+
+      <div class="card-body">
+        <p class="text-muted" *ngIf="seleccionado.descripcion">
+          {{ seleccionado.descripcion }}
+        </p>
+
+        <div class="alert alert-secondary" *ngIf="!seleccionado.activo">
+          Este grupo se encuentra inactivo. Puede consultar su historial.
+        </div>
+
+        <!-- ENCABEZADO DE INTEGRANTES -->
+
+        <div class="integrantes-header mb-3">
+          <div>
+            <h5 class="mb-1 fw-semibold">
+              <i class="bi bi-person-lines-fill me-2 text-primary"></i>
+
+              Integrantes del grupo
+            </h5>
+
+            <small class="text-muted">
+              {{ seleccionado.totalIntegrantes }} integrantes activos
+            </small>
+          </div>
+
+          <button
+            type="button"
+            class="btn btn-success"
+            *ngIf="seleccionado.activo"
+            (click)="nuevoIntegrante()"
+            [disabled]="cargando"
+          >
+            <i class="bi bi-person-plus-fill me-2"></i>
+
+            Agregar integrante
+          </button>
+        </div>
+
+        <!-- FORMULARIO DE INTEGRANTES -->
+
+        <div class="card form-card mb-4" *ngIf="mostrarFormularioIntegrante">
+          <div class="card-header">
+            <i
+              class="bi me-2"
+              [ngClass]="
+                editandoIntegrante
+                  ? 'bi-arrow-left-right'
+                  : 'bi-person-plus-fill'
+              "
+            ></i>
+
+            {{
+              editandoIntegrante ? "Trasladar integrante" : "Agregar integrante"
+            }}
+          </div>
+
+          <div class="card-body">
+            <form
+              #formIntegrante="ngForm"
+              (ngSubmit)="guardarIntegrante()"
+              class="row g-3"
+            >
+              <!-- PERSONAL -->
+
+              <div [ngClass]="editandoIntegrante ? 'col-lg-8' : 'col-12'">
+                <label class="form-label fw-semibold"> Personal * </label>
+
+                <select
+                  class="form-select"
+                  name="personal"
+                  [(ngModel)]="integrante.personal"
+                  *ngIf="!editandoIntegrante"
+                  required
+                >
+                  <option [ngValue]="0" disabled>Seleccione el personal</option>
+
+                  <option
+                    *ngFor="let persona of personalDisponible"
+                    [ngValue]="persona.personal"
+                  >
+                    {{ persona.jerarquiaPersonal }}
+
+                    -
+
+                    {{ persona.apellidoPersonal }},
+                    {{ persona.nombrePersonal }}
+
+                    - Pza. {{ persona.plazaPersonal || "-" }}
+                  </option>
+                </select>
+
+                <div class="personal-readonly" *ngIf="editandoIntegrante">
+                  {{ integrante.jerarquiaPersonal }}
+
+                  -
+
+                  {{ integrante.apellidoPersonal }},
+                  {{ integrante.nombrePersonal }}
+                </div>
+              </div>
+
+              <!-- GRUPO DE DESTINO -->
+
+              <div class="col-lg-4" *ngIf="editandoIntegrante">
+                <label class="form-label fw-semibold">
+                  Grupo de destino *
+                </label>
+
+                <select
+                  class="form-select"
+                  name="grupoTurno"
+                  [(ngModel)]="integrante.grupoTurno"
+                  required
+                >
+                  <option [ngValue]="0" disabled>Seleccione el grupo</option>
+
+                  <option
+                    *ngFor="let g of gruposDestino"
+                    [ngValue]="g.idGrupoTurno"
+                  >
+                    {{ g.nombre }}
+                  </option>
+                </select>
+              </div>
+
+              <!-- BOTONES -->
+
+              <div class="col-12 d-flex justify-content-end gap-2">
+                <button
+                  type="button"
+                  class="btn btn-outline-secondary"
+                  (click)="cancelarFormularioIntegrante()"
+                  [disabled]="cargando"
+                >
+                  Cancelar
+                </button>
+
+                <button
+                  type="submit"
+                  class="btn btn-success"
+                  [disabled]="
+                    formIntegrante.invalid ||
+                    integrante.personal <= 0 ||
+                    integrante.grupoTurno <= 0 ||
+                    cargando
+                  "
+                >
+                  <i class="bi bi-save me-2"></i>
+
+                  {{
+                    editandoIntegrante
+                      ? "Confirmar traslado"
+                      : "Agregar al grupo"
+                  }}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+
+        <!-- LISTADO UNIFICADO DE INTEGRANTES -->
+
+        <div class="table-responsive integrantes-table">
+          <table class="table table-hover align-middle mb-0">
+            <thead>
+              <tr>
+                <th class="text-center">N.º</th>
+
+                <th>Jerarquía</th>
+
+                <th class="text-center">Plaza</th>
+
+                <th>Apellido y nombre</th>
+
+                <th class="text-center">Fecha de asignación</th>
+
+                <th class="text-center">Estado</th>
+
+                <th class="text-center">Acciones</th>
+              </tr>
+            </thead>
+
+            <tbody>
+              <tr *ngFor="let persona of integrantesActivos; let i = index">
+                <td class="text-center text-muted">
+                  {{ i + 1 }}
+                </td>
+
+                <!-- JERARQUIA -->
+
+                <td>
+                  <span class="jerarquia-badge">
+                    {{ persona.jerarquiaPersonal }}
+                  </span>
+                </td>
+
+                <!-- PLAZA -->
+
+                <td class="text-center">
+                  {{ persona.plazaPersonal || "-" }}
+                </td>
+
+                <!-- PERSONAL -->
+
+                <td>
+                  <div class="d-flex align-items-center gap-2">
+                    <div class="personal-avatar">
+                      <i class="bi bi-person-fill"></i>
+                    </div>
+
+                    <span class="fw-semibold">
+                      {{ persona.apellidoPersonal }},
+                      {{ persona.nombrePersonal }}
+                    </span>
+                  </div>
+                </td>
+
+                <!-- FECHA -->
+
+                <td class="text-center">
+                  {{ persona.fechaAlta | date: "dd/MM/yyyy" }}
+                </td>
+
+                <!-- ESTADO -->
+
+                <td class="text-center">
+                  <span class="badge bg-success" *ngIf="persona.personalActivo">
+                    ACTIVO
+                  </span>
+
+                  <span
+                    class="badge bg-warning text-dark"
+                    *ngIf="!persona.personalActivo"
+                  >
+                    PERSONAL INACTIVO
+                  </span>
+                </td>
+
+                <!-- ACCIONES -->
+
+                <td class="text-center">
+                  <div
+                    class="d-flex justify-content-center gap-2"
+                    *ngIf="seleccionado.activo"
+                  >
+                    <button
+                      type="button"
+                      class="btn btn-sm btn-outline-primary"
+                      title="Trasladar a otro grupo"
+                      aria-label="Trasladar a otro grupo"
+                      (click)="editarIntegrante(persona)"
+                      [disabled]="
+                        cargando ||
+                        !persona.personalActivo ||
+                        gruposActivos.length <= 1
+                      "
+                    >
+                      <i class="bi bi-arrow-left-right"></i>
+                    </button>
+
+                    <button
+                      type="button"
+                      class="btn btn-sm btn-outline-danger"
+                      title="Quitar integrante"
+                      aria-label="Quitar integrante"
+                      (click)="eliminarIntegrante(persona)"
+                      [disabled]="cargando"
+                    >
+                      <i class="bi bi-trash"></i>
+                    </button>
+                  </div>
+                </td>
+              </tr>
+
+              <!-- SIN INTEGRANTES -->
+
+              <tr *ngIf="integrantesActivos.length === 0 && !cargando">
+                <td colspan="7">
+                  <div class="empty-integrantes">
+                    <i class="bi bi-person-plus"></i>
+
+                    <h6>Sin integrantes asignados</h6>
+
+                    <p *ngIf="seleccionado.activo">
+                      Agregue personal de la unidad a este grupo.
+                    </p>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- INFORMACION SOBRE HORARIOS -->
+
+        <div class="info-horarios mt-3">
+          <i class="bi bi-info-circle-fill"></i>
+
+          <span>
+            Los horarios individuales se asignarán durante la confección de la
+            lista semanal de servicios.
+          </span>
+        </div>
+
+        <!-- HISTORIAL -->
+
+        <div class="mt-4 pt-3 border-top">
+          <div class="form-check form-switch">
+            <input
+              type="checkbox"
+              id="verHistorial"
+              class="form-check-input"
+              [(ngModel)]="verHistorial"
+              (ngModelChange)="cambiarHistorial()"
+              [disabled]="cargando"
+            />
+
+            <label class="form-check-label fw-semibold" for="verHistorial">
+              <i class="bi bi-clock-history me-1"></i>
+
+              Mostrar historial de integrantes
+            </label>
+          </div>
+
+          <div class="mt-3" *ngIf="verHistorial">
+            <div
+              class="table-responsive historial-table"
+              *ngIf="historialIntegrantes.length > 0"
+            >
+              <table class="table table-hover align-middle mb-0">
+                <thead>
+                  <tr>
+                    <th>Jerarquía</th>
+
+                    <th>Plaza</th>
+
+                    <th>Apellido y nombre</th>
+
+                    <th>Fecha de alta</th>
+
+                    <th>Fecha de baja</th>
+
+                    <th class="text-center">Estado</th>
+                  </tr>
+                </thead>
+
+                <tbody>
+                  <tr *ngFor="let item of historialIntegrantes">
+                    <td>
+                      {{ item.jerarquiaPersonal }}
+                    </td>
+
+                    <td>
+                      {{ item.plazaPersonal || "-" }}
+                    </td>
+
+                    <td class="fw-semibold">
+                      {{ item.apellidoPersonal }},
+                      {{ item.nombrePersonal }}
+                    </td>
+
+                    <td>
+                      {{ item.fechaAlta | date: "dd/MM/yyyy HH:mm" }}
+                    </td>
+
+                    <td>
+                      {{ item.fechaBaja | date: "dd/MM/yyyy HH:mm" }}
+                    </td>
+
+                    <td class="text-center">
+                      <span class="badge bg-secondary"> BAJA DEL GRUPO </span>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div
+              class="alert alert-light border"
+              *ngIf="historialIntegrantes.length === 0 && !cargando"
+            >
+              No existen asignaciones anteriores.
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </ng-container>
+</div>

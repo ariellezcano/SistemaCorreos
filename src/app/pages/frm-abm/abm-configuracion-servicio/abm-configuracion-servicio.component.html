@@ -1,0 +1,587 @@
+<div class="container-fluid configuracion-page my-4 px-lg-5">
+
+  <!-- ENCABEZADO -->
+
+  <div class="page-header mb-4">
+
+    <div class="d-flex align-items-center gap-3">
+
+      <div class="header-icon">
+        <i class="bi bi-gear-fill"></i>
+      </div>
+
+      <div>
+
+        <h2 class="fw-bold mb-1">
+          Configuración de servicios
+        </h2>
+
+        <p class="text-muted mb-0">
+          Administración de horarios y días de turno.
+        </p>
+
+      </div>
+
+    </div>
+
+    <button
+      type="button"
+      class="btn btn-outline-secondary"
+      (click)="volver()"
+    >
+      <i class="bi bi-arrow-left me-2"></i>
+      Volver
+    </button>
+
+  </div>
+
+  <!-- SIN PERMISOS -->
+
+  <div
+    class="alert alert-warning"
+    *ngIf="!puedeConsultar()"
+  >
+    No posee permisos para acceder a este módulo.
+  </div>
+
+  <ng-container *ngIf="puedeConsultar()">
+
+    <!-- CARGANDO -->
+
+    <div
+      class="alert alert-info d-flex align-items-center gap-2"
+      *ngIf="cargando"
+    >
+      <span class="spinner-border spinner-border-sm"></span>
+      Procesando información...
+    </div>
+
+    <!-- CONFIGURACION DE HORARIOS -->
+
+    <div class="row g-4 mb-4">
+
+      <!-- HORARIOS HABITUALES -->
+
+      <div class="col-lg-6">
+
+        <div class="card config-card h-100">
+
+          <div class="card-header header-habitual">
+
+            <i class="bi bi-calendar-week me-2"></i>
+
+            Horarios habituales
+
+          </div>
+
+          <div class="card-body">
+
+            <ng-container
+              *ngTemplateOutlet="
+                listadoHorarios;
+                context: { $implicit: horariosHabituales }
+              "
+            ></ng-container>
+
+          </div>
+
+        </div>
+
+      </div>
+
+      <!-- HORARIOS DE TURNO -->
+
+      <div class="col-lg-6">
+
+        <div class="card config-card h-100">
+
+          <div class="card-header header-turno">
+
+            <i class="bi bi-calendar-check-fill me-2"></i>
+
+            Horarios de turno
+
+          </div>
+
+          <div class="card-body">
+
+            <ng-container
+              *ngTemplateOutlet="
+                listadoHorarios;
+                context: { $implicit: horariosTurno }
+              "
+            ></ng-container>
+
+          </div>
+
+        </div>
+
+      </div>
+
+    </div>
+
+    <!-- EDITAR HORARIO -->
+
+    <div
+      class="card config-card mb-4"
+      *ngIf="horarioEditando as item"
+    >
+
+      <div class="card-header header-habitual">
+
+        <i class="bi bi-pencil-square me-2"></i>
+
+        Modificar horario
+
+      </div>
+
+      <div class="card-body">
+
+        <form
+          #formHorario="ngForm"
+          (ngSubmit)="guardarHorario()"
+          class="row g-3"
+        >
+
+          <div class="col-md-4">
+
+            <label class="form-label fw-semibold">
+              Tipo de servicio
+            </label>
+
+            <input
+              type="text"
+              class="form-control"
+              [value]="
+                item.tipoDia === 'LABORABLE'
+                  ? 'SERVICIO HABITUAL'
+                  : 'TURNO'
+              "
+              readonly
+            />
+
+          </div>
+
+          <div class="col-md-4">
+
+            <label class="form-label fw-semibold">
+              Turno
+            </label>
+
+            <input
+              type="text"
+              class="form-control"
+              [value]="
+                item.turno === 'MANANA'
+                  ? 'MAÑANA'
+                  : 'TARDE'
+              "
+              readonly
+            />
+
+          </div>
+
+          <div class="col-md-2">
+
+            <label class="form-label fw-semibold">
+              Hora desde *
+            </label>
+
+            <input
+              type="time"
+              name="horaDesde"
+              class="form-control"
+              [(ngModel)]="item.horaDesde"
+              required
+            />
+
+          </div>
+
+          <div class="col-md-2">
+
+            <label class="form-label fw-semibold">
+              Hora hasta *
+            </label>
+
+            <input
+              type="time"
+              name="horaHasta"
+              class="form-control"
+              [(ngModel)]="item.horaHasta"
+              required
+            />
+
+          </div>
+
+          <div class="col-12 d-flex justify-content-end gap-2">
+
+            <button
+              type="button"
+              class="btn btn-outline-secondary"
+              (click)="cancelarHorario()"
+              [disabled]="cargando"
+            >
+              Cancelar
+            </button>
+
+            <button
+              type="submit"
+              class="btn btn-success"
+              [disabled]="formHorario.invalid || cargando"
+            >
+
+              <i class="bi bi-save me-2"></i>
+
+              Guardar horario
+
+            </button>
+
+          </div>
+
+        </form>
+
+      </div>
+
+    </div>
+
+    <!-- FERIADOS Y ASUETOS -->
+
+    <div class="card config-card">
+
+      <div class="card-header feriados-header">
+
+        <div>
+
+          <h5 class="mb-1 fw-bold">
+
+            <i class="bi bi-calendar-event-fill me-2"></i>
+
+            Feriados y asuetos
+
+          </h5>
+
+          <small>
+            Configuración de días que participan en la rotación.
+          </small>
+
+        </div>
+
+        <span class="badge bg-light text-primary px-3 py-2">
+          {{ feriadosGeneranTurno }} con turno
+        </span>
+
+      </div>
+
+      <div class="card-body">
+
+        <!-- FILTRO -->
+
+        <form
+          #formAnio="ngForm"
+          (ngSubmit)="listarFeriados()"
+          class="row g-3 align-items-end mb-4"
+        >
+
+          <div class="col-sm-4 col-lg-2">
+
+            <label class="form-label fw-semibold">
+              Año
+            </label>
+
+            <input
+              type="number"
+              class="form-control"
+              name="anio"
+              [(ngModel)]="anio"
+              (ngModelChange)="feriados = []"
+              min="1900"
+              max="9998"
+              step="1"
+              [disabled]="cargando"
+              required
+            />
+
+          </div>
+
+          <div class="col-sm-auto">
+
+            <button
+              type="submit"
+              class="btn btn-primary"
+              [disabled]="formAnio.invalid || cargando"
+            >
+
+              <i class="bi bi-search me-2"></i>
+
+              Consultar
+
+            </button>
+
+          </div>
+
+        </form>
+
+        <!-- INFORMACION -->
+
+        <div class="alert alert-primary">
+
+          <i class="bi bi-info-circle-fill me-2"></i>
+
+          Los sábados y domingos generan turno
+          obligatoriamente. Los feriados y asuetos
+          solo adelantarán la rotación cuando estén
+          configurados para generar turno.
+
+        </div>
+
+        <!-- TABLA -->
+
+        <div class="table-responsive feriados-table">
+
+          <table class="table table-hover align-middle mb-0">
+
+            <thead>
+
+              <tr>
+
+                <th>Fecha</th>
+
+                <th>Día</th>
+
+                <th>Descripción</th>
+
+                <th>Tipo</th>
+
+                <th class="text-center">Modalidad</th>
+
+                <th
+                  class="text-center"
+                  *ngIf="puedeModificar()"
+                >
+                  Acción
+                </th>
+
+              </tr>
+
+            </thead>
+
+            <tbody>
+
+              <tr *ngFor="let item of feriados">
+
+                <td class="fw-semibold">
+
+                  {{ item.fecha | date:'dd/MM/yyyy' }}
+
+                </td>
+
+                <td class="text-capitalize">
+
+                  {{ item.fecha | date:'EEEE' }}
+
+                </td>
+
+                <td>
+                  {{ item.descripcion }}
+                </td>
+
+                <td>
+
+                  <span class="tipo-badge">
+                    {{ item.tipo }}
+                  </span>
+
+                </td>
+
+                <td class="text-center">
+
+                  <span
+                    class="badge bg-primary"
+                    *ngIf="esFinDeSemana(item.fecha)"
+                  >
+                    TURNO OBLIGATORIO
+                  </span>
+
+                  <span
+                    class="badge bg-success"
+                    *ngIf="
+                      !esFinDeSemana(item.fecha) &&
+                      item.generaTurno
+                    "
+                  >
+                    GENERA TURNO
+                  </span>
+
+                  <span
+                    class="badge bg-secondary"
+                    *ngIf="
+                      !esFinDeSemana(item.fecha) &&
+                      !item.generaTurno
+                    "
+                  >
+                    SIN TURNO AUTOMÁTICO
+                  </span>
+
+                </td>
+
+                <td
+                  class="text-center"
+                  *ngIf="puedeModificar()"
+                >
+
+                  <button
+                    type="button"
+                    class="btn btn-sm"
+                    [ngClass]="
+                      item.generaTurno
+                        ? 'btn-outline-danger'
+                        : 'btn-outline-success'
+                    "
+                    *ngIf="!esFinDeSemana(item.fecha)"
+                    [disabled]="cargando"
+                    (click)="cambiarTurnoFeriado(item)"
+                  >
+
+                    <i
+                      class="bi me-1"
+                      [ngClass]="
+                        item.generaTurno
+                          ? 'bi-calendar-x'
+                          : 'bi-calendar-check'
+                      "
+                    ></i>
+
+                    {{
+                      item.generaTurno
+                        ? 'Quitar turno'
+                        : 'Generar turno'
+                    }}
+
+                  </button>
+
+                  <span
+                    class="text-muted"
+                    *ngIf="esFinDeSemana(item.fecha)"
+                  >
+
+                    <i class="bi bi-lock-fill"></i>
+
+                    Automático
+
+                  </span>
+
+                </td>
+
+              </tr>
+
+              <tr *ngIf="feriados.length === 0 && !cargando">
+
+                <td [attr.colspan]="puedeModificar() ? 6 : 5">
+
+                  <div class="empty-state">
+
+                    <i class="bi bi-calendar2"></i>
+
+                    <h6>No hay días inhábiles para mostrar</h6>
+
+                    <p>
+                      Seleccione el año y presione Consultar.
+                    </p>
+
+                  </div>
+
+                </td>
+
+              </tr>
+
+            </tbody>
+
+          </table>
+
+        </div>
+
+      </div>
+
+    </div>
+
+  </ng-container>
+
+</div>
+
+
+<!-- =====================================================
+     PLANTILLA REUTILIZABLE DE HORARIOS
+===================================================== -->
+
+<ng-template #listadoHorarios let-items>
+
+  <div
+    class="horario-row"
+    *ngFor="let item of items"
+  >
+
+    <div
+      class="turno-icon"
+      [class.manana]="item.turno === 'MANANA'"
+      [class.tarde]="item.turno === 'TARDE'"
+    >
+
+      <i
+        class="bi"
+        [ngClass]="
+          item.turno === 'MANANA'
+            ? 'bi-sun-fill'
+            : 'bi-sunset-fill'
+        "
+      ></i>
+
+    </div>
+
+    <div class="flex-grow-1">
+
+      <strong>
+
+        {{
+          item.turno === 'MANANA'
+            ? 'Turno mañana'
+            : 'Turno tarde'
+        }}
+
+      </strong>
+
+      <div class="horario-value">
+
+        {{ item.horaDesde }}
+
+        -
+
+        {{ item.horaHasta }} hs.
+
+      </div>
+
+    </div>
+
+    <button
+      type="button"
+      class="btn btn-sm btn-outline-primary"
+      *ngIf="puedeModificar()"
+      (click)="editarHorario(item)"
+      [disabled]="cargando"
+    >
+
+      <i class="bi bi-pencil-square me-1"></i>
+
+      Editar
+
+    </button>
+
+  </div>
+
+  <div
+    class="empty-state"
+    *ngIf="items.length === 0 && !cargando"
+  >
+    No hay horarios configurados.
+  </div>
+
+</ng-template>

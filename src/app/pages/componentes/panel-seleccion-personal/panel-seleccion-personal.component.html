@@ -1,26 +1,17 @@
 <div class="container my-5">
-
   <!-- ENCABEZADO -->
 
   <div class="panel-header mb-4">
-
     <div>
-
       <h2 class="fw-bold text-primary mb-2">
-
         <i class="bi bi-people-fill me-2"></i>
 
         Personal DTI
-
       </h2>
 
       <p class="text-muted mb-0">
-
-        Administración y gestión del personal
-        perteneciente a la unidad.
-
+        Administración y gestión del personal perteneciente a la unidad.
       </p>
-
     </div>
 
     <button
@@ -28,238 +19,146 @@
       class="btn btn-outline-secondary"
       (click)="volverAlPanel()"
     >
-
       <i class="bi bi-arrow-left me-2"></i>
 
       Volver al panel principal
-
     </button>
-
   </div>
 
   <!-- TARJETAS -->
 
   <div class="row g-4">
-
     <!-- PERSONAL DE LA UNIDAD -->
 
-    <div
-      class="col-md-6 col-lg-4"
-      *ngIf="puedeOperar"
-    >
-
-      <button
-        type="button"
-        class="dashboard-card"
-        (click)="irAPersonal()"
-      >
-
+    <div class="col-md-6 col-lg-4" *ngIf="puedeOperar">
+      <button type="button" class="dashboard-card" (click)="irAPersonal()">
         <div class="icon bg-primary">
-
           <i class="bi bi-person-badge-fill"></i>
-
         </div>
 
         <h5>Personal de la unidad</h5>
 
         <p>
-          Administración, altas, bajas, modificaciones
-          y consulta de datos del personal.
+          Administración, altas, bajas, modificaciones y consulta de datos del
+          personal.
         </p>
-
       </button>
-
     </div>
 
     <!-- LICENCIAS -->
 
-    <div
-      class="col-md-6 col-lg-4"
-      *ngIf="puedeOperar"
-    >
-
-      <button
-        type="button"
-        class="dashboard-card"
-        (click)="irALicencias()"
-      >
-
+    <div class="col-md-6 col-lg-4" *ngIf="puedeOperar">
+      <button type="button" class="dashboard-card" (click)="irALicencias()">
         <div class="icon bg-success">
-
           <i class="bi bi-calendar-check-fill"></i>
-
         </div>
 
         <h5>Licencias</h5>
 
         <p>
-          Administración de licencias, períodos
-          y disponibilidad del personal.
+          Administración de licencias, períodos y disponibilidad del personal.
         </p>
-
       </button>
-
     </div>
 
     <!-- SERVICIOS DTI -->
 
-    <div
-      class="col-md-6 col-lg-4"
-      *ngIf="puedeOperar"
-    >
-
+    <div class="col-md-6 col-lg-4" *ngIf="puedeOperar">
       <button
         type="button"
         class="dashboard-card servicios-card"
         (click)="irAServicios()"
       >
-
         <div class="icon servicios-icon">
-
           <i class="bi bi-calendar-week-fill"></i>
-
         </div>
 
         <h5>Servicios DTI</h5>
 
         <p>
-          Confección de planillas semanales,
-          distribución del personal y servicios especiales.
+          Confección de planillas semanales, distribución del personal y
+          servicios especiales.
         </p>
 
         <span class="estado-desarrollo">
-
           <i class="bi bi-tools me-1"></i>
 
           PRÓXIMAMENTE
-
         </span>
-
       </button>
-
     </div>
 
     <!-- GRUPOS DE TURNO -->
 
-    <div
-      class="col-md-6 col-lg-4"
-      *ngIf="puedeOperar"
-    >
-
+    <div class="col-md-6 col-lg-4" *ngIf="puedeOperar">
       <button
         type="button"
-        class="dashboard-card"
+        class="dashboard-card grupos-card"
         (click)="irAGruposTurno()"
       >
-
         <div class="icon grupos-icon">
-
           <i class="bi bi-people-fill"></i>
-
         </div>
 
         <h5>Grupos de turno</h5>
 
         <p>
-          Administración de integrantes, horarios
-          y rotación de turnos durante fines de semana
-          y feriados.
+          Administración de integrantes, horarios y rotación de turnos durante
+          fines de semana y feriados.
         </p>
-
-        <span class="estado-desarrollo">
-
-          <i class="bi bi-tools me-1"></i>
-
-          PRÓXIMAMENTE
-
-        </span>
-
       </button>
-
     </div>
 
     <!-- CALENDARIO DE DIAS INHABILES -->
 
-    <div
-      class="col-md-6 col-lg-4"
-      *ngIf="puedeAdministrarCalendario"
-    >
-
+    <div class="col-md-6 col-lg-4" *ngIf="puedeAdministrarCalendario">
       <button
         type="button"
         class="dashboard-card calendario-card"
         (click)="irACalendario()"
       >
-
         <div class="icon calendario-icon">
-
           <i class="bi bi-calendar-date-fill"></i>
-
         </div>
 
         <h5>Calendario de días inhábiles</h5>
 
         <p>
-          Administración de feriados nacionales,
-          provinciales, locales y asuetos.
+          Administración de feriados nacionales, provinciales, locales y
+          asuetos.
         </p>
-
       </button>
-
     </div>
 
     <!-- REPORTES DE PERSONAL -->
 
-    <div
-      class="col-md-6 col-lg-4"
-      *ngIf="puedeOperar"
-    >
-
-      <button
-        type="button"
-        class="dashboard-card"
-        (click)="irAReportes()"
-      >
-
+    <div class="col-md-6 col-lg-4" *ngIf="puedeOperar">
+      <button type="button" class="dashboard-card" (click)="irAReportes()">
         <div class="icon bg-dark">
-
           <i class="bi bi-clipboard-data-fill"></i>
-
         </div>
 
         <h5>Reportes de personal</h5>
 
         <p>
-          Consultas, estadísticas e historial
-          de servicios y licencias del personal.
+          Consultas, estadísticas e historial de servicios y licencias del
+          personal.
         </p>
 
         <span class="estado-desarrollo">
-
           <i class="bi bi-tools me-1"></i>
 
           PRÓXIMAMENTE
-
         </span>
-
       </button>
-
     </div>
-
   </div>
 
   <!-- SIN PERMISOS -->
 
-  <div
-    class="alert alert-warning mt-4"
-    *ngIf="!puedeOperar"
-  >
-
+  <div class="alert alert-warning mt-4" *ngIf="!puedeOperar">
     <i class="bi bi-shield-exclamation me-2"></i>
 
-    No posee permisos para acceder a la gestión
-    del personal de la unidad.
-
+    No posee permisos para acceder a la gestión del personal de la unidad.
   </div>
-
 </div>

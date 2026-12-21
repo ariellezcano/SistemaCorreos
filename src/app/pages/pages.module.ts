@@ -79,6 +79,8 @@ import { AbmDetalleLicenciasComponent } from './frm-abm/abm-detalle-licencias/ab
 import { AbmCalendarioInhabilComponent } from './frm-abm/abm-calendario-inhabil/abm-calendario-inhabil.component';
 import { PanelSeleccionPersonalComponent } from './componentes/panel-seleccion-personal/panel-seleccion-personal.component';
 import { LstLicenciasComponent } from './lst/lst-licencias/lst-licencias.component';
+import { AbmGruposTurnoComponent } from './frm-abm/abm-grupos-turno/abm-grupos-turno.component';
+import { AbmConfiguracionServicioComponent } from './frm-abm/abm-configuracion-servicio/abm-configuracion-servicio.component';
 
 @NgModule({
   declarations: [
@@ -157,7 +159,9 @@ import { LstLicenciasComponent } from './lst/lst-licencias/lst-licencias.compone
     AbmDetalleLicenciasComponent,
     AbmCalendarioInhabilComponent,
     PanelSeleccionPersonalComponent,
-    LstLicenciasComponent
+    LstLicenciasComponent,
+    AbmGruposTurnoComponent,
+    AbmConfiguracionServicioComponent
   ],
 
   imports: [

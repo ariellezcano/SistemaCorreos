@@ -135,6 +135,14 @@ export const NAVBAR_CONFIG: Record<string, NavbarConfig> = {
         label: 'Licencias',
         route: '/pages/lst_licencias',
       },
+      {
+        label: 'Grupos de turno',
+        route: '/pages/abm_grupos_turno',
+      },
+      {
+        label: 'Configuración de servicios',
+        route: '/pages/abm_configuracion_servicio',
+      },
     ],
   },
 

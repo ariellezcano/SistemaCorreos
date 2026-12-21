@@ -89,8 +89,18 @@ export class PanelSeleccionPersonalComponent implements OnInit {
       return;
     }
 
-    this.moduloEnDesarrollo('Grupos de turno');
+    this.navbarService.setModo('personal');
+
+    this.router.navigate(['/pages/abm_grupos_turno']);
   }
+
+  // irAGruposTurno(): void {
+  //   if (!this.puedeOperar) {
+  //     return;
+  //   }
+
+  //   this.moduloEnDesarrollo('Grupos de turno');
+  // }
 
   // ==========================================
   // CALENDARIO DE DIAS INHABILES

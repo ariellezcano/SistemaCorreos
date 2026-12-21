@@ -1,0 +1,292 @@
+/* ==========================================
+   PAGINA GENERAL
+========================================== */
+
+.configuracion-page {
+  color: #0b1a33;
+}
+
+.page-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  flex-wrap: wrap;
+  gap: 1rem;
+
+  h2 {
+    color: #0d47a1;
+  }
+}
+
+.header-icon {
+  width: 65px;
+  height: 65px;
+  flex-shrink: 0;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  background: #e7f1ff;
+  color: #0d6efd;
+
+  border-radius: 16px;
+  font-size: 2rem;
+}
+
+
+/* ==========================================
+   TARJETAS
+========================================== */
+
+.config-card {
+  border: 1px solid #dee2e6;
+  border-radius: 15px;
+
+  overflow: hidden;
+
+  box-shadow: 0 5px 15px rgba(0, 0, 0, 0.05);
+
+  .card-header {
+    padding: 1.1rem 1.4rem;
+
+    font-weight: 600;
+  }
+
+  .card-body {
+    padding: 1.4rem;
+    background: #ffffff;
+  }
+}
+
+.header-habitual {
+  background: #e7f1ff;
+  color: #084298;
+}
+
+.header-turno {
+  background: #e8f5ed;
+  color: #146c43;
+}
+
+
+/* ==========================================
+   LISTADO DE HORARIOS
+========================================== */
+
+.horario-row {
+  display: flex;
+  align-items: center;
+
+  gap: 1rem;
+
+  padding: 1.2rem 0;
+
+  border-bottom: 1px solid #e9ecef;
+
+  &:first-child {
+    padding-top: 0.4rem;
+  }
+
+  &:last-child {
+    border-bottom: 0;
+    padding-bottom: 0.4rem;
+  }
+}
+
+.turno-icon {
+  width: 54px;
+  height: 54px;
+
+  flex-shrink: 0;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  font-size: 1.7rem;
+  border-radius: 12px;
+
+  &.manana {
+    background: #fff3cd;
+    color: #b77905;
+  }
+
+  &.tarde {
+    background: #ffedd5;
+    color: #c2410c;
+  }
+}
+
+.horario-value {
+  margin-top: 0.3rem;
+
+  color: #495057;
+  font-size: 1.1rem;
+}
+
+
+/* ==========================================
+   CABECERA FERIADOS
+========================================== */
+
+.feriados-header {
+  background: linear-gradient(
+    90deg,
+    #0b3b70,
+    #0d6efd
+  );
+
+  color: #ffffff;
+
+  border-bottom: 4px solid #ff9800;
+
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  flex-wrap: wrap;
+  gap: 1rem;
+
+  small {
+    color: #e2e8f0;
+    font-weight: 400;
+  }
+}
+
+
+/* ==========================================
+   TABLA
+========================================== */
+
+.feriados-table {
+  border: 1px solid #dee2e6;
+  border-radius: 10px;
+
+  th {
+    background: #e7f1ff;
+    color: #0d47a1;
+
+    font-size: 0.85rem;
+    font-weight: 600;
+
+    padding: 1rem 0.8rem;
+
+    white-space: nowrap;
+  }
+
+  td {
+    padding: 0.9rem 0.8rem;
+
+    font-size: 0.9rem;
+
+    vertical-align: middle;
+  }
+
+  tbody tr:last-child td {
+    border-bottom: 0;
+  }
+}
+
+.tipo-badge {
+  display: inline-block;
+
+  background: #eef2f7;
+  color: #334155;
+
+  padding: 0.4rem 0.65rem;
+
+  border-radius: 6px;
+
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+
+/* ==========================================
+   FORMULARIOS
+========================================== */
+
+.form-control {
+  min-height: 42px;
+  border-radius: 8px;
+}
+
+.form-control[readonly] {
+  background: #f1f3f5;
+}
+
+.btn {
+  border-radius: 8px;
+}
+
+.badge {
+  font-weight: 600;
+}
+
+
+/* ==========================================
+   ESTADOS VACIOS
+========================================== */
+
+.empty-state {
+  text-align: center;
+
+  color: #6c757d;
+  padding: 2rem 1rem;
+
+  i {
+    display: block;
+
+    color: #adb5bd;
+    font-size: 2.2rem;
+
+    margin-bottom: 0.8rem;
+  }
+
+  h6 {
+    font-weight: 600;
+  }
+
+  p {
+    margin-bottom: 0;
+    font-size: 0.9rem;
+  }
+}
+
+
+/* ==========================================
+   RESPONSIVE
+========================================== */
+
+@media (max-width: 767px) {
+
+  .page-header h2 {
+    font-size: 1.4rem;
+  }
+
+  .header-icon {
+    width: 50px;
+    height: 50px;
+
+    font-size: 1.5rem;
+  }
+
+  .config-card .card-body {
+    padding: 1rem;
+  }
+
+  .horario-row {
+    gap: 0.6rem;
+  }
+
+  .turno-icon {
+    width: 45px;
+    height: 45px;
+  }
+
+  .horario-value {
+    font-size: 0.95rem;
+  }
+}
