@@ -1,0 +1,164 @@
+:host {
+  display: block;
+}
+
+/* ======================================================
+   CABECERAS
+====================================================== */
+
+.cabecera-principal {
+  background: linear-gradient(90deg, #0d6efd, #0b5ed7);
+  color: #ffffff;
+  padding: 1rem 1.25rem;
+  border-bottom: 4px solid #ff9800;
+}
+
+.card {
+  overflow: hidden;
+}
+
+/* ======================================================
+   TARJETAS DE RESUMEN
+====================================================== */
+
+.resumen-card {
+  border: 1px solid #e1e7ef;
+  border-radius: 1rem;
+  box-shadow: 0 4px 12px rgba(11, 26, 51, 0.06);
+
+  .card-body {
+    position: relative;
+    padding: 1.5rem;
+    padding-right: 5rem;
+    min-height: 120px;
+  }
+
+  h3,
+  h5 {
+    color: #0b1a33;
+    margin-top: 0.5rem;
+  }
+}
+
+.resumen-icon {
+  position: absolute;
+  right: 1.25rem;
+  top: 1.25rem;
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  color: #ffffff;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  font-size: 1.4rem;
+}
+
+/* ======================================================
+   INDICADORES
+====================================================== */
+
+.indicador {
+  padding: 1.25rem;
+  background: #f0f5fc;
+  border: 1px solid #dce7f5;
+  border-radius: 12px;
+  text-align: center;
+  height: 100%;
+
+  small {
+    color: #64748b;
+    font-weight: 500;
+  }
+
+  h3,
+  h5 {
+    color: #0d47a1;
+    font-weight: 700;
+    margin: 0.5rem 0 0;
+  }
+}
+
+/* ======================================================
+   FERIADOS
+====================================================== */
+
+.feriados-panel {
+  background: #fff9e8;
+  border: 1px solid #f1d68b;
+  padding: 1.25rem;
+  border-radius: 12px;
+
+  h6 {
+    color: #856404;
+  }
+}
+
+/* ======================================================
+   FORMULARIOS
+====================================================== */
+
+.form-label {
+  color: #334155;
+}
+
+input[readonly] {
+  background-color: #eef2f7;
+}
+
+.form-check-input {
+  cursor: pointer;
+}
+
+/* ======================================================
+   TABLAS
+====================================================== */
+
+.table {
+  th {
+    color: #0d47a1;
+    white-space: nowrap;
+    padding: 1rem;
+  }
+
+  td {
+    padding: 0.9rem;
+    vertical-align: middle;
+  }
+}
+
+.badge {
+  font-size: 0.85rem;
+}
+
+.empty-state {
+  text-align: center;
+  color: #6c757d;
+  padding: 3rem 1rem !important;
+}
+
+/* ======================================================
+   CARGANDO
+====================================================== */
+
+.loading-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1040;
+
+  background: rgba(15, 23, 42, 0.3);
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.loading-box {
+  background: #ffffff;
+  padding: 2rem 3rem;
+  border-radius: 16px;
+  text-align: center;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.15);
+}

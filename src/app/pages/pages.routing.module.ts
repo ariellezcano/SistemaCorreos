@@ -58,6 +58,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { AbmGruposTurnoComponent } from './frm-abm/abm-grupos-turno/abm-grupos-turno.component';
 import { AbmConfiguracionServicioComponent } from './frm-abm/abm-configuracion-servicio/abm-configuracion-servicio.component';
+import { AbmRotacionTurnoComponent } from './frm-abm/abm-rotacion-turno/abm-rotacion-turno.component';
 
 const routes: Routes = [
   {
@@ -358,6 +359,11 @@ const routes: Routes = [
       {
         path: 'abm_configuracion_servicio',
         component: AbmConfiguracionServicioComponent,
+        canActivate: [AuthGuard],
+      },
+      {
+        path: 'abm_rotacion_turno',
+        component: AbmRotacionTurnoComponent,
         canActivate: [AuthGuard],
       },
     ],

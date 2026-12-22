@@ -1,0 +1,487 @@
+<div class="container-fluid my-4 px-lg-5">
+  <!-- ENCABEZADO -->
+
+  <div
+    class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4"
+  >
+    <div>
+      <h2 class="fw-bold text-primary mb-1">
+        <i class="bi bi-calendar2-week-fill me-2"></i>
+
+        Rotación de grupos de turno
+      </h2>
+
+      <p class="text-muted mb-0">
+        Programación de turnos durante fines de semana y feriados.
+      </p>
+    </div>
+
+    <button class="btn btn-outline-secondary" (click)="back()">
+      <i class="bi bi-arrow-left me-2"></i>
+
+      Volver al panel
+    </button>
+  </div>
+
+  <!-- RESUMEN -->
+
+  <div class="row g-3 mb-4">
+    <div class="col-md-4">
+      <div class="card resumen-card h-100">
+        <div class="card-body">
+          <div class="resumen-icon bg-primary">
+            <i class="bi bi-people-fill"></i>
+          </div>
+
+          <span class="text-muted"> Grupos activos </span>
+
+          <h3 class="fw-bold mb-0">
+            {{ grupos.length }}
+          </h3>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-md-4">
+      <div class="card resumen-card h-100">
+        <div class="card-body">
+          <div class="resumen-icon bg-success">
+            <i class="bi bi-calendar-check"></i>
+          </div>
+
+          <span class="text-muted"> Última rotación programada </span>
+
+          <h5 class="fw-bold mb-1">
+            {{
+              ultimaRotacion ? ultimaRotacion.nombreGrupo : "Sin programación"
+            }}
+          </h5>
+
+          <small class="text-muted" *ngIf="ultimaRotacion">
+            {{ fechaTexto(ultimaRotacion.fechaDesde) }}
+
+            al
+
+            {{ fechaTexto(ultimaRotacion.fechaHasta) }}
+          </small>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-md-4">
+      <div class="card resumen-card h-100">
+        <div class="card-body">
+          <div class="resumen-icon bg-info">
+            <i class="bi bi-arrow-repeat"></i>
+          </div>
+
+          <span class="text-muted"> Próximo período </span>
+
+          <h5 class="fw-bold mb-0">
+            {{ fechaTexto(item.fechaDesde) }}
+          </h5>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- CONFIGURACION -->
+
+  <div class="card shadow-sm border-0 rounded-4 mb-4">
+    <div class="card-header cabecera-principal">
+      <h5 class="mb-0">
+        <i class="bi bi-gear-fill me-2"></i>
+
+        Configuración de la rotación
+      </h5>
+    </div>
+
+    <div class="card-body p-4">
+      <div
+        class="alert alert-warning"
+        *ngIf="contextoCargado && grupos.length === 0"
+      >
+        No existen grupos activos para generar la rotación.
+      </div>
+
+      <fieldset [disabled]="cargando || !contextoCargado">
+        <div class="row g-3">
+          <!-- FECHA DESDE -->
+
+          <div class="col-md-4">
+            <label class="form-label fw-semibold"> Fecha desde </label>
+
+            <input
+              type="date"
+              class="form-control"
+              [ngModel]="item.fechaDesde"
+              (ngModelChange)="cambiarFechaDesde($event)"
+              [readonly]="!!ultimaRotacion"
+            />
+
+            <small
+              class="text-danger"
+              *ngIf="item.fechaDesde && !esLunes(item.fechaDesde)"
+            >
+              La programación debe comenzar un lunes.
+            </small>
+          </div>
+
+          <!-- SEMANAS -->
+
+          <div class="col-md-4">
+            <label class="form-label fw-semibold"> Cantidad de semanas </label>
+
+            <input
+              type="number"
+              class="form-control"
+              min="1"
+              max="52"
+              [ngModel]="cantidadSemanas"
+              (ngModelChange)="cambiarCantidadSemanas($event)"
+            />
+          </div>
+
+          <!-- FECHA HASTA -->
+
+          <div class="col-md-4">
+            <label class="form-label fw-semibold"> Fecha hasta </label>
+
+            <input
+              type="date"
+              class="form-control"
+              [value]="fechaHastaCalculada"
+              readonly
+            />
+          </div>
+
+          <!-- GRUPO INICIAL -->
+
+          <div class="col-md-6" *ngIf="!ultimaRotacion">
+            <label class="form-label fw-semibold">
+              Grupo que inicia la rotación
+            </label>
+
+            <select
+              class="form-select"
+              [ngModel]="item.grupoInicial"
+              (ngModelChange)="cambiarGrupoInicial($event)"
+            >
+              <option [ngValue]="null">Seleccione un grupo</option>
+
+              <option
+                *ngFor="let grupo of grupos"
+                [ngValue]="grupo.idGrupoTurno"
+              >
+                {{ grupo.nombre }}
+
+                - Orden {{ grupo.orden }}
+              </option>
+            </select>
+          </div>
+
+          <div class="col-12" *ngIf="ultimaRotacion">
+            <div class="alert alert-info mb-0">
+              <i class="bi bi-info-circle-fill me-2"></i>
+
+              El sistema continuará automáticamente la secuencia de grupos desde
+              la última rotación registrada.
+            </div>
+          </div>
+
+          <!-- AGRUPAR FERIADOS -->
+
+          <div class="col-12 mt-4">
+            <div class="form-check form-switch">
+              <input
+                class="form-check-input"
+                type="checkbox"
+                id="agruparFeriados"
+                [ngModel]="item.agruparFeriados"
+                (ngModelChange)="cambiarAgrupacion($event)"
+              />
+
+              <label class="form-check-label fw-semibold" for="agruparFeriados">
+                Agrupar feriados consecutivos
+              </label>
+            </div>
+
+            <small class="text-muted">
+              Los feriados consecutivos podrán cubrirse con un mismo grupo o
+              separarse manualmente.
+            </small>
+          </div>
+
+          <!-- SEPARAR FERIADOS -->
+
+          <div
+            class="col-12"
+            *ngIf="item.agruparFeriados && feriadosSeparables.length"
+          >
+            <div class="feriados-panel">
+              <h6 class="fw-bold">
+                <i class="bi bi-calendar-event me-2"></i>
+
+                Separar feriados consecutivos
+              </h6>
+
+              <div
+                class="form-check mt-2"
+                *ngFor="let fecha of feriadosSeparables"
+              >
+                <input
+                  class="form-check-input"
+                  type="checkbox"
+                  [id]="'feriado-' + fecha"
+                  [ngModel]="feriadoSeparado(fecha)"
+                  (ngModelChange)="separarFeriado(fecha, $event)"
+                />
+
+                <label class="form-check-label" [for]="'feriado-' + fecha">
+                  Iniciar otro bloque el
+                  {{ fechaTexto(fecha) }}
+                </label>
+              </div>
+
+              <small class="text-muted d-block mt-2">
+                Después de modificar los feriados, vuelva a previsualizar la
+                programación.
+              </small>
+            </div>
+          </div>
+        </div>
+      </fieldset>
+
+      <!-- BOTONES -->
+
+      <div class="d-flex flex-wrap justify-content-end gap-2 mt-4">
+        <button
+          type="button"
+          class="btn btn-outline-secondary"
+          (click)="inicializar()"
+          [disabled]="cargando"
+        >
+          <i class="bi bi-arrow-clockwise me-2"></i>
+
+          Actualizar datos
+        </button>
+
+        <button
+          type="button"
+          class="btn btn-primary px-4"
+          [disabled]="!formularioValido || cargando"
+          (click)="previsualizar()"
+        >
+          <i class="bi bi-eye-fill me-2"></i>
+
+          Previsualizar rotación
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- PREVISUALIZACION -->
+
+  <div
+    class="card shadow-sm border-0 rounded-4 mb-4"
+    *ngIf="previsualizacion as preview"
+  >
+    <div class="card-header bg-primary text-white py-3">
+      <h5 class="mb-0">
+        <i class="bi bi-eye-fill me-2"></i>
+
+        Vista previa de la programación
+      </h5>
+    </div>
+
+    <div class="card-body">
+      <div class="row g-3 mb-4">
+        <div class="col-md-4">
+          <div class="indicador">
+            <small>Bloques de turno</small>
+
+            <h3>
+              {{ preview.totalBloques }}
+            </h3>
+          </div>
+        </div>
+
+        <div class="col-md-4">
+          <div class="indicador">
+            <small>Días de turno</small>
+
+            <h3>
+              {{ preview.totalDiasTurno }}
+            </h3>
+          </div>
+        </div>
+
+        <div class="col-md-4">
+          <div class="indicador">
+            <small>Próximo grupo en la secuencia</small>
+
+            <h5>
+              {{ preview.nombreProximoGrupo }}
+            </h5>
+          </div>
+        </div>
+      </div>
+
+      <div class="alert alert-warning">
+        <i class="bi bi-exclamation-circle-fill me-2"></i>
+
+        Esta programación todavía no se encuentra guardada.
+      </div>
+
+      <ng-container
+        *ngTemplateOutlet="
+          tablaRotaciones;
+          context: { $implicit: preview.rotaciones }
+        "
+      ></ng-container>
+
+      <div class="text-end mt-4" *ngIf="puedeGuardar()">
+        <button
+          class="btn btn-success px-4"
+          [disabled]="cargando || !solicitudPrevisualizada"
+          (click)="guardar()"
+        >
+          <i class="bi bi-check-circle-fill me-2"></i>
+
+          Confirmar y guardar rotación
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- HISTORIAL -->
+
+  <div class="card shadow-sm border-0 rounded-4">
+    <div class="card-header bg-dark text-white py-3">
+      <h5 class="mb-0">
+        <i class="bi bi-calendar-check-fill me-2"></i>
+
+        Rotaciones registradas
+      </h5>
+    </div>
+
+    <div class="card-body">
+      <div class="row g-3 align-items-end mb-4">
+        <div class="col-md-4">
+          <label class="form-label fw-semibold"> Fecha desde </label>
+
+          <input
+            type="date"
+            class="form-control"
+            [(ngModel)]="fechaConsultaDesde"
+            [disabled]="cargando"
+          />
+        </div>
+
+        <div class="col-md-4">
+          <label class="form-label fw-semibold"> Fecha hasta </label>
+
+          <input
+            type="date"
+            class="form-control"
+            [(ngModel)]="fechaConsultaHasta"
+            [disabled]="cargando"
+          />
+        </div>
+
+        <div class="col-md-4">
+          <button
+            class="btn btn-primary w-100"
+            (click)="listar()"
+            [disabled]="cargando"
+          >
+            <i class="bi bi-search me-2"></i>
+
+            Consultar
+          </button>
+        </div>
+      </div>
+
+      <ng-container
+        *ngTemplateOutlet="tablaRotaciones; context: { $implicit: items }"
+      ></ng-container>
+    </div>
+
+    <div class="card-footer bg-white text-end text-muted">
+      Registros mostrados: {{ items.length }}
+    </div>
+  </div>
+
+  <!-- TABLA REUTILIZABLE -->
+
+  <ng-template #tablaRotaciones let-rotaciones>
+    <div class="table-responsive rounded-3 border">
+      <table class="table table-hover align-middle mb-0">
+        <thead class="table-primary text-center">
+          <tr>
+            <th>Desde</th>
+
+            <th>Hasta</th>
+
+            <th>Tipo de rotación</th>
+
+            <th>Grupo asignado</th>
+          </tr>
+        </thead>
+
+        <tbody>
+          <tr *ngFor="let rotacion of rotaciones">
+            <td class="text-center">
+              {{ fechaTexto(rotacion.fechaDesde) }}
+            </td>
+
+            <td class="text-center">
+              {{ fechaTexto(rotacion.fechaHasta) }}
+            </td>
+
+            <td class="text-center">
+              <span
+                class="badge px-3 py-2"
+                [ngClass]="{
+                  'bg-primary': rotacion.tipoRotacion === 'FIN_DE_SEMANA',
+
+                  'bg-warning text-dark': rotacion.tipoRotacion === 'FERIADO',
+
+                  'bg-info text-dark': rotacion.tipoRotacion === 'COMBINADO',
+
+                  'bg-secondary': rotacion.tipoRotacion === 'EXCEPCIONAL'
+                }"
+              >
+                {{ descripcionTipo(rotacion.tipoRotacion) }}
+              </span>
+            </td>
+
+            <td class="text-center fw-bold">
+              <i class="bi bi-people-fill text-primary me-2"></i>
+
+              {{ rotacion.nombreGrupo }}
+            </td>
+          </tr>
+
+          <tr *ngIf="rotaciones.length === 0">
+            <td colspan="4" class="empty-state">
+              <i class="bi bi-calendar-x fs-1 d-block mb-2"></i>
+
+              No existen rotaciones para el período seleccionado.
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </ng-template>
+
+  <!-- CARGANDO -->
+
+  <div class="loading-overlay" *ngIf="cargando">
+    <div class="loading-box">
+      <div class="spinner-border text-primary mb-3"></div>
+
+      <div class="fw-semibold">Procesando solicitud...</div>
+    </div>
+  </div>
+</div>

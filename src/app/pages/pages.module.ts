@@ -81,6 +81,7 @@ import { PanelSeleccionPersonalComponent } from './componentes/panel-seleccion-p
 import { LstLicenciasComponent } from './lst/lst-licencias/lst-licencias.component';
 import { AbmGruposTurnoComponent } from './frm-abm/abm-grupos-turno/abm-grupos-turno.component';
 import { AbmConfiguracionServicioComponent } from './frm-abm/abm-configuracion-servicio/abm-configuracion-servicio.component';
+import { AbmRotacionTurnoComponent } from './frm-abm/abm-rotacion-turno/abm-rotacion-turno.component';
 
 @NgModule({
   declarations: [
@@ -161,7 +162,8 @@ import { AbmConfiguracionServicioComponent } from './frm-abm/abm-configuracion-s
     PanelSeleccionPersonalComponent,
     LstLicenciasComponent,
     AbmGruposTurnoComponent,
-    AbmConfiguracionServicioComponent
+    AbmConfiguracionServicioComponent,
+    AbmRotacionTurnoComponent,
   ],
 
   imports: [

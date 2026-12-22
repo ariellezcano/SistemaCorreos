@@ -143,6 +143,10 @@ export const NAVBAR_CONFIG: Record<string, NavbarConfig> = {
         label: 'Configuración de servicios',
         route: '/pages/abm_configuracion_servicio',
       },
+      {
+        label: 'Rotación de turnos',
+        route: '/pages/abm_rotacion_turno',
+      },
     ],
   },
 
