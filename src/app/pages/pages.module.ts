@@ -82,6 +82,7 @@ import { LstLicenciasComponent } from './lst/lst-licencias/lst-licencias.compone
 import { AbmGruposTurnoComponent } from './frm-abm/abm-grupos-turno/abm-grupos-turno.component';
 import { AbmConfiguracionServicioComponent } from './frm-abm/abm-configuracion-servicio/abm-configuracion-servicio.component';
 import { AbmRotacionTurnoComponent } from './frm-abm/abm-rotacion-turno/abm-rotacion-turno.component';
+import { AbmServiciosDtiComponent } from './frm-abm/abm-servicios-dti/abm-servicios-dti.component';
 
 @NgModule({
   declarations: [
@@ -164,6 +165,8 @@ import { AbmRotacionTurnoComponent } from './frm-abm/abm-rotacion-turno/abm-rota
     AbmGruposTurnoComponent,
     AbmConfiguracionServicioComponent,
     AbmRotacionTurnoComponent,
+    AbmServiciosDtiComponent,
+    
   ],
 
   imports: [

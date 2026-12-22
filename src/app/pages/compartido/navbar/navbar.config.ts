@@ -147,6 +147,10 @@ export const NAVBAR_CONFIG: Record<string, NavbarConfig> = {
         label: 'Rotación de turnos',
         route: '/pages/abm_rotacion_turno',
       },
+      {
+        label: 'Servicios DTI',
+        route: '/pages/abm_servicios_dti',
+      },
     ],
   },
 

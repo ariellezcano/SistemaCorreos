@@ -1,0 +1,1538 @@
+<div class="container-fluid my-4 px-lg-5">
+
+  <!-- ENCABEZADO -->
+
+  <div class="d-flex flex-wrap justify-content-between
+              align-items-center mb-4 gap-3">
+
+    <div>
+
+      <h2 class="fw-bold text-primary mb-1">
+        <i class="bi bi-calendar-week-fill me-2"></i>
+        Servicios DTI
+      </h2>
+
+      <p class="text-muted mb-0">
+        Confección de la lista semanal del personal.
+      </p>
+
+    </div>
+
+    <button
+      type="button"
+      class="btn btn-outline-secondary"
+      (click)="back()"
+      [disabled]="cargando || aplicandoMultiple"
+    >
+      <i class="bi bi-arrow-left me-2"></i>
+      Volver al panel
+    </button>
+
+  </div>
+
+  <!-- SELECCION DE SEMANA -->
+
+  <div class="card shadow-sm border-0 rounded-4 mb-4">
+
+    <div class="card-body">
+
+      <div class="row g-3 align-items-end">
+
+        <div class="col-lg-5">
+
+          <label class="form-label fw-semibold">
+            Período semanal
+          </label>
+
+          <div class="d-flex align-items-center gap-2">
+
+            <button
+              type="button"
+              class="btn btn-outline-primary"
+              (click)="cambiarSemana(-1)"
+              [disabled]="cargando || aplicandoMultiple"
+              aria-label="Semana anterior"
+            >
+              <i class="bi bi-chevron-left"></i>
+            </button>
+
+            <div class="periodo-semana flex-grow-1">
+
+              <ng-container *ngIf="semana">
+                {{ fechaTexto(semana.fechaDesde) }}
+                al
+                {{ fechaTexto(semana.fechaHasta) }}
+              </ng-container>
+
+            </div>
+
+            <button
+              type="button"
+              class="btn btn-outline-primary"
+              (click)="cambiarSemana(1)"
+              [disabled]="cargando || aplicandoMultiple"
+              aria-label="Semana siguiente"
+            >
+              <i class="bi bi-chevron-right"></i>
+            </button>
+
+          </div>
+
+        </div>
+
+        <div class="col-lg-4">
+
+          <label
+            class="form-label fw-semibold"
+            for="fechaDesdeServicio"
+          >
+            Seleccionar lunes
+          </label>
+
+          <input
+            id="fechaDesdeServicio"
+            type="date"
+            class="form-control"
+            [(ngModel)]="fechaDesde"
+            [disabled]="cargando || aplicandoMultiple"
+          />
+
+        </div>
+
+        <div class="col-lg-3">
+
+          <button
+            type="button"
+            class="btn btn-primary w-100"
+            (click)="consultarSemana()"
+            [disabled]="cargando || aplicandoMultiple"
+          >
+            <i class="bi bi-search me-2"></i>
+            Preparar semana
+          </button>
+
+        </div>
+
+      </div>
+
+    </div>
+
+  </div>
+
+  <div *ngIf="semana as datos">
+
+    <!-- INDICADORES -->
+
+    <div class="row g-3 mb-4">
+
+      <div class="col-sm-6 col-xl-3">
+
+        <div class="resumen-card">
+
+          <div class="resumen-icon bg-primary">
+            <i class="bi bi-people-fill"></i>
+          </div>
+
+          <div>
+            <small>Personal activo</small>
+            <h3>{{ datos.personal.length }}</h3>
+          </div>
+
+        </div>
+
+      </div>
+
+      <div class="col-sm-6 col-xl-3">
+
+        <div class="resumen-card">
+
+          <div class="resumen-icon bg-info">
+            <i class="bi bi-calendar-check"></i>
+          </div>
+
+          <div>
+
+            <small>Días de turno</small>
+
+            <h3>{{ totalDiasTurno }}</h3>
+
+            <small
+              class="text-danger fw-semibold d-block mt-1"
+              *ngIf="totalDiasTurnoAnulado > 0"
+            >
+
+              {{ totalDiasTurnoAnulado }}
+
+              {{
+                totalDiasTurnoAnulado === 1
+                  ? 'día anulado'
+                  : 'días anulados'
+              }}
+
+            </small>
+
+          </div>
+
+        </div>
+
+      </div>
+
+      <div class="col-sm-6 col-xl-3">
+
+        <div class="resumen-card">
+
+          <div class="resumen-icon bg-warning text-dark">
+            <i class="bi bi-person-dash-fill"></i>
+          </div>
+
+          <div>
+            <small>Personal con licencia</small>
+            <h3>{{ totalPersonalConLicencia }}</h3>
+          </div>
+
+        </div>
+
+      </div>
+
+      <div class="col-sm-6 col-xl-3">
+
+        <div class="resumen-card">
+
+          <div class="resumen-icon bg-success">
+            <i class="bi bi-person-check-fill"></i>
+          </div>
+
+          <div>
+            <small>Asignaciones semanales</small>
+            <h3>{{ totalAsignaciones }}</h3>
+          </div>
+
+        </div>
+
+      </div>
+
+    </div>
+
+    <!-- ADVERTENCIAS -->
+
+    <div
+      class="alert alert-warning"
+      *ngIf="datos.advertencias.length"
+    >
+
+      <strong>
+        <i class="bi bi-exclamation-triangle-fill me-2"></i>
+        Advertencias de configuración
+      </strong>
+
+      <ul class="mb-0 mt-2">
+        <li *ngFor="let mensaje of datos.advertencias">
+          {{ mensaje }}
+        </li>
+      </ul>
+
+    </div>
+
+    <div class="alert alert-info">
+
+      <i class="bi bi-info-circle-fill me-2"></i>
+
+      Las asignaciones son temporales y todavía no se
+      guardan en la base de datos.
+
+    </div>
+
+    <!-- =====================================================
+         ASIGNACION MULTIPLE
+    ====================================================== -->
+
+    <div class="card shadow-sm border-0 rounded-4 mb-4 overflow-hidden">
+
+      <div class="card-header cabecera-multiple">
+
+        <div>
+
+          <h5 class="fw-bold mb-1">
+            <i class="bi bi-people-fill me-2"></i>
+            Asignación múltiple de personal
+          </h5>
+
+          <small>
+            Distribución simultánea durante los días laborables.
+          </small>
+
+        </div>
+
+        <button
+          type="button"
+          class="btn btn-light btn-sm px-3"
+          (click)="toggleAsignacionMultiple()"
+          [disabled]="cargando || aplicandoMultiple"
+          [attr.aria-expanded]="mostrarAsignacionMultiple"
+        >
+
+          <i
+            class="bi me-2"
+            [ngClass]="
+              mostrarAsignacionMultiple
+                ? 'bi-chevron-up'
+                : 'bi-chevron-down'
+            "
+          ></i>
+
+          {{
+            mostrarAsignacionMultiple
+              ? 'Ocultar'
+              : 'Asignar personal'
+          }}
+
+        </button>
+
+      </div>
+
+      <div
+        class="card-body p-4"
+        *ngIf="mostrarAsignacionMultiple"
+      >
+
+        <fieldset [disabled]="cargando || aplicandoMultiple">
+
+          <div class="row g-4">
+
+            <!-- SELECCION DE PERSONAL -->
+
+            <div class="col-xl-6">
+
+              <div class="panel-multiple h-100">
+
+                <div class="d-flex flex-wrap justify-content-between
+                            align-items-center gap-2 mb-3">
+
+                  <h6 class="fw-bold text-primary mb-0">
+                    <i class="bi bi-person-check-fill me-2"></i>
+                    Seleccionar personal
+                  </h6>
+
+                  <span class="badge bg-primary">
+                    {{ personalMultiple.length }} seleccionados
+                  </span>
+
+                </div>
+
+                <div class="d-flex flex-wrap gap-2 mb-3">
+
+                  <button
+                    type="button"
+                    class="btn btn-sm btn-outline-primary"
+                    (click)="seleccionarTodoPersonal()"
+                  >
+                    <i class="bi bi-check2-all me-1"></i>
+                    Seleccionar todos
+                  </button>
+
+                  <button
+                    type="button"
+                    class="btn btn-sm btn-outline-secondary"
+                    (click)="quitarTodoPersonal()"
+                  >
+                    Quitar selección
+                  </button>
+
+                </div>
+
+                <div class="listado-personal-multiple">
+
+                  <label
+                    class="personal-multiple-item"
+                    *ngFor="let persona of datos.personal"
+                    [class.personal-seleccionado]="
+                      personalMultipleSeleccionado(persona.idPersonal)
+                    "
+                  >
+
+                    <input
+                      type="checkbox"
+                      class="form-check-input"
+                      [ngModel]="
+                        personalMultipleSeleccionado(persona.idPersonal)
+                      "
+                      (ngModelChange)="
+                        seleccionarPersonalMultiple(
+                          persona.idPersonal,
+                          $event
+                        )
+                      "
+                    />
+
+                    <div>
+
+                      <small class="text-muted d-block">
+                        {{ persona.jerarquia }}
+                      </small>
+
+                      <div class="fw-semibold">
+                        {{ persona.apellido }}, {{ persona.nombre }}
+                      </div>
+
+                    </div>
+
+                  </label>
+
+                  <div
+                    class="p-4 text-center text-muted"
+                    *ngIf="datos.personal.length === 0"
+                  >
+                    No existe personal activo.
+                  </div>
+
+                </div>
+
+              </div>
+
+            </div>
+
+            <!-- HORARIOS Y DIAS -->
+
+            <div class="col-xl-6">
+
+              <div class="panel-multiple h-100">
+
+                <h6 class="fw-bold text-primary mb-3">
+                  <i class="bi bi-clock-fill me-2"></i>
+                  Seleccionar horario
+                </h6>
+
+                <div class="row g-3 mb-4">
+
+                  <div class="col-sm-6">
+
+                    <label
+                      class="opcion-horario-multiple"
+                      [class.horario-seleccionado]="
+                        turnoMultiple === 'MANANA'
+                      "
+                    >
+
+                      <input
+                        type="radio"
+                        class="form-check-input"
+                        name="turnoMultiple"
+                        value="MANANA"
+                        [(ngModel)]="turnoMultiple"
+                      />
+
+                      <i class="bi bi-sun-fill text-warning fs-4"></i>
+
+                      <span class="fw-semibold">Mañana</span>
+
+                    </label>
+
+                  </div>
+
+                  <div class="col-sm-6">
+
+                    <label
+                      class="opcion-horario-multiple"
+                      [class.horario-seleccionado]="
+                        turnoMultiple === 'TARDE'
+                      "
+                    >
+
+                      <input
+                        type="radio"
+                        class="form-check-input"
+                        name="turnoMultiple"
+                        value="TARDE"
+                        [(ngModel)]="turnoMultiple"
+                      />
+
+                      <i class="bi bi-sunset-fill text-primary fs-4"></i>
+
+                      <span class="fw-semibold">Tarde</span>
+
+                    </label>
+
+                  </div>
+
+                </div>
+
+                <h6 class="fw-bold text-primary mb-3">
+                  <i class="bi bi-calendar-week me-2"></i>
+                  Seleccionar días
+                </h6>
+
+                <div class="d-flex flex-wrap gap-2 mb-3">
+
+                  <button
+                    type="button"
+                    class="btn btn-sm btn-outline-primary"
+                    (click)="seleccionarDiasLaborables()"
+                  >
+                    Todos los laborables
+                  </button>
+
+                  <button
+                    type="button"
+                    class="btn btn-sm btn-outline-secondary"
+                    (click)="quitarTodosDias()"
+                  >
+                    Quitar selección
+                  </button>
+
+                </div>
+
+                <!-- DIAS DISPONIBLES -->
+
+                <div class="dias-multiple-grid">
+
+                  <label
+                    class="dia-multiple-item"
+                    *ngFor="let dia of dias"
+                    [class.dia-multiple-seleccionado]="
+                      esDiaLaborable(dia) &&
+                      diaMultipleSeleccionado(dia.fecha)
+                    "
+                    [class.dia-multiple-bloqueado]="
+                      !esDiaLaborable(dia)
+                    "
+                    [class.dia-multiple-anulado]="
+                      dia.turnoAnulado
+                    "
+                  >
+
+                    <input
+                      type="checkbox"
+                      class="form-check-input mb-2"
+                      [ngModel]="
+                        esDiaLaborable(dia) &&
+                        diaMultipleSeleccionado(dia.fecha)
+                      "
+                      (ngModelChange)="
+                        seleccionarDiaMultiple(dia.fecha, $event)
+                      "
+                      [disabled]="
+                        !esDiaLaborable(dia) ||
+                        aplicandoMultiple
+                      "
+                    />
+
+                    <div class="fw-bold">
+                      {{ dia.nombreDia.substring(0, 3) }}
+                    </div>
+
+                    <small>
+                      {{ fechaTexto(dia.fecha).substring(0, 5) }}
+                    </small>
+
+                    <small
+                      class="d-block"
+                      [class.text-danger]="dia.turnoAnulado"
+                      [class.text-muted]="!dia.turnoAnulado"
+                      *ngIf="!esDiaLaborable(dia)"
+                    >
+                      {{ etiquetaTipoDia(dia) }}
+                    </small>
+
+                  </label>
+
+                </div>
+
+                <small class="text-muted d-block mt-3">
+                  Los días de turno e inhábiles se administran
+                  individualmente. Los turnos anulados solo
+                  admiten servicios especiales.
+                </small>
+
+                <div class="mt-4">
+
+                  <label
+                    class="form-label fw-semibold"
+                    for="observacionesMultiple"
+                  >
+                    Observaciones generales
+                  </label>
+
+                  <textarea
+                    id="observacionesMultiple"
+                    class="form-control"
+                    rows="2"
+                    [(ngModel)]="observacionesMultiple"
+                    placeholder="Observaciones para las asignaciones seleccionadas"
+                  ></textarea>
+
+                </div>
+
+              </div>
+
+            </div>
+
+          </div>
+
+        </fieldset>
+
+        <!-- VISTA PREVIA DE ASIGNACION MULTIPLE -->
+
+        <ng-container *ngIf="resumenAsignacionMultiple as resumen">
+
+          <div class="row g-3 mt-3">
+
+            <div class="col-md-4">
+
+              <div class="resultado-multiple resultado-total">
+
+                <small>Asignaciones solicitadas</small>
+
+                <h3>{{ resumen.total }}</h3>
+
+              </div>
+
+            </div>
+
+            <div class="col-md-4">
+
+              <div class="resultado-multiple resultado-valido">
+
+                <small>Asignaciones válidas</small>
+
+                <h3>{{ resumen.pendientes.length }}</h3>
+
+              </div>
+
+            </div>
+
+            <div class="col-md-4">
+
+              <div class="resultado-multiple resultado-omitido">
+
+                <small>Asignaciones a omitir</small>
+
+                <h3>{{ resumen.omitidos.length }}</h3>
+
+              </div>
+
+            </div>
+
+          </div>
+
+          <div class="mt-4" *ngIf="resumen.omitidos.length > 0">
+
+            <div class="alert alert-warning">
+              <i class="bi bi-exclamation-triangle-fill me-2"></i>
+              Las siguientes asignaciones no serán realizadas.
+            </div>
+
+            <div class="table-responsive tabla-omitidos">
+
+              <table class="table table-sm table-hover align-middle mb-0">
+
+                <thead class="table-light">
+                  <tr>
+                    <th>Fecha</th>
+                    <th>Personal</th>
+                    <th>Motivo</th>
+                  </tr>
+                </thead>
+
+                <tbody>
+
+                  <tr *ngFor="let item of resumen.omitidos">
+
+                    <td class="text-nowrap">
+                      {{ fechaTexto(item.fecha) }}
+                    </td>
+
+                    <td class="fw-semibold">
+                      {{ item.personal }}
+                    </td>
+
+                    <td>
+                      <span class="badge bg-warning text-dark">
+                        {{ item.motivo }}
+                      </span>
+                    </td>
+
+                  </tr>
+
+                </tbody>
+
+              </table>
+
+            </div>
+
+          </div>
+
+          <div class="text-end mt-4">
+
+            <button
+              type="button"
+              class="btn btn-success px-4"
+              (click)="aplicarAsignacionMultiple()"
+              [disabled]="
+                resumen.pendientes.length === 0 ||
+                cargando ||
+                aplicandoMultiple
+              "
+            >
+              <i class="bi bi-person-check-fill me-2"></i>
+
+              Aplicar {{ resumen.pendientes.length }} asignaciones
+
+            </button>
+
+          </div>
+
+        </ng-container>
+
+      </div>
+
+    </div>
+
+    <!-- =====================================================
+         DIAS DE LA SEMANA
+    ====================================================== -->
+
+    <div class="semana-grid mb-4">
+
+      <button
+        type="button"
+        class="dia-card text-start"
+        *ngFor="let dia of dias"
+
+        (click)="seleccionarDia(dia)"
+
+        [disabled]="cargando || aplicandoMultiple"
+
+        [class.seleccionado]="diaSeleccionado === dia"
+
+        [class.dia-turno]="
+          dia.tipoDia === 'TURNO' && !dia.turnoAnulado
+        "
+
+        [class.dia-inhabil]="
+          dia.tipoDia === 'INHABIL' && !dia.turnoAnulado
+        "
+
+        [class.dia-anulado]="dia.turnoAnulado"
+      >
+
+        <div class="fw-bold">
+          {{ dia.nombreDia }}
+        </div>
+
+        <div class="fecha-dia">
+          {{ fechaTexto(dia.fecha) }}
+        </div>
+
+        <!-- ESTADO DEL DIA -->
+
+        <span
+          class="badge mt-2"
+          [ngClass]="{
+
+            'bg-danger':
+              dia.turnoAnulado,
+
+            'bg-primary':
+              !dia.turnoAnulado &&
+              dia.tipoDia === 'LABORABLE' &&
+              !dia.esFeriado,
+
+            'bg-warning text-dark':
+              !dia.turnoAnulado &&
+              dia.esFeriado,
+
+            'bg-info text-dark':
+              !dia.turnoAnulado &&
+              dia.tipoDia === 'TURNO' &&
+              !dia.esFeriado,
+
+            'bg-secondary':
+              !dia.turnoAnulado &&
+              dia.tipoDia === 'INHABIL' &&
+              !dia.esFeriado
+
+          }"
+        >
+
+          {{ etiquetaTipoDia(dia) }}
+
+        </span>
+
+        <!-- GRUPO -->
+
+        <div
+          class="nombre-grupo mt-3"
+          *ngIf="dia.nombreGrupo && !dia.turnoAnulado"
+        >
+          <i class="bi bi-people-fill me-1"></i>
+          {{ dia.nombreGrupo }}
+        </div>
+
+        <!-- DESCRIPCION -->
+
+        <div
+          class="small text-muted mt-2"
+          *ngIf="
+            dia.descripcion &&
+            dia.descripcion !== 'TURNO ANULADO'
+          "
+        >
+          {{ dia.descripcion }}
+        </div>
+
+        <hr />
+
+        <small>
+          {{ dia.asignaciones.length }} asignaciones
+        </small>
+
+        <div
+          class="text-warning mt-2 small fw-semibold"
+          *ngIf="advertenciasDia(dia).length"
+        >
+          <i class="bi bi-exclamation-triangle-fill me-1"></i>
+          Revisar día
+        </div>
+
+      </button>
+
+    </div>
+
+    <!-- =====================================================
+         DETALLE DEL DIA
+    ====================================================== -->
+
+    <div
+      class="card shadow-sm border-0 rounded-4 overflow-hidden"
+      *ngIf="diaSeleccionado as dia"
+    >
+
+      <div class="card-header cabecera-dia">
+
+        <div>
+
+          <h5 class="fw-bold mb-1">
+
+            <i class="bi bi-calendar-event-fill me-2"></i>
+
+            {{ dia.nombreDia }} {{ fechaTexto(dia.fecha) }}
+
+          </h5>
+
+          <small>
+            {{
+              dia.turnoAnulado
+                ? 'TURNO ANULADO'
+                : (dia.nombreGrupo || dia.tipoDia)
+            }}
+          </small>
+
+        </div>
+
+        <span class="badge bg-light text-dark">
+          {{ dia.asignaciones.length }} asignaciones
+        </span>
+
+      </div>
+
+      <div class="card-body p-4">
+
+        <!-- TURNO ANULADO -->
+
+        <div
+          class="turno-anulado-panel mb-4"
+          *ngIf="dia.turnoAnulado"
+        >
+
+          <h6 class="fw-bold mb-2">
+
+            <i class="bi bi-slash-circle-fill me-2"></i>
+
+            Turno anulado
+
+          </h6>
+
+          <p class="mb-2">
+
+            No corresponde asignar personal a los turnos de
+            mañana o tarde. Se permiten únicamente servicios
+            especiales.
+
+          </p>
+
+          <div *ngIf="dia.motivoAnulacion">
+
+            <strong>Motivo:</strong>
+
+            {{ dia.motivoAnulacion }}
+
+          </div>
+
+        </div>
+
+        <!-- ADVERTENCIAS DEL DIA -->
+
+        <div
+          class="alert alert-warning"
+          *ngIf="advertenciasDia(dia).length"
+        >
+
+          <strong>Advertencias del día</strong>
+
+          <ul class="mb-0 mt-2">
+
+            <li *ngFor="let mensaje of advertenciasDia(dia)">
+
+              {{ mensaje }}
+
+            </li>
+
+          </ul>
+
+        </div>
+
+        <!-- CAMBIAR MODALIDAD -->
+
+        <div class="mb-4" *ngIf="puedeCambiarTipoDia()">
+
+          <label
+            class="form-label fw-semibold"
+            for="tipoDiaServicio"
+          >
+            Modalidad del día
+          </label>
+
+          <select
+            id="tipoDiaServicio"
+            class="form-select"
+            [ngModel]="dia.tipoDia"
+            (ngModelChange)="cambiarTipoDia($event)"
+            [disabled]="aplicandoMultiple"
+          >
+
+            <option value="INHABIL">
+              Día inhábil
+            </option>
+
+            <option value="LABORABLE">
+              Jornada habitual
+            </option>
+
+          </select>
+
+        </div>
+
+        <!-- GRUPO PROGRAMADO -->
+
+        <div
+          class="grupo-panel mb-4"
+          *ngIf="dia.tipoDia === 'TURNO' && !dia.turnoAnulado"
+        >
+
+          <h6 class="fw-bold">
+            <i class="bi bi-people-fill me-2"></i>
+            Integrantes del grupo programado
+          </h6>
+
+          <div class="d-flex flex-wrap gap-2">
+
+            <span
+              class="badge p-2"
+              *ngFor="let id of dia.integrantesGrupo"
+              [ngClass]="
+                dia.personalConLicencia.includes(id)
+                  ? 'bg-warning text-dark'
+                  : 'bg-primary'
+              "
+            >
+
+              {{ nombreCompleto(id) }}
+
+              <ng-container
+                *ngIf="dia.personalConLicencia.includes(id)"
+              >
+                - LICENCIA
+              </ng-container>
+
+            </span>
+
+            <small
+              *ngIf="dia.integrantesGrupo.length === 0"
+              class="text-muted"
+            >
+              No hay integrantes asignados al grupo.
+            </small>
+
+          </div>
+
+        </div>
+
+        <!-- PERSONAL CON LICENCIA -->
+
+        <div
+          class="licencias-panel mb-4"
+          *ngIf="personalDeLicencia.length"
+        >
+
+          <h6 class="fw-bold">
+            <i class="bi bi-calendar-x me-2"></i>
+            Personal con licencia
+          </h6>
+
+          <div class="d-flex flex-wrap gap-2">
+
+            <span
+              class="badge bg-warning text-dark p-2"
+              *ngFor="let persona of personalDeLicencia"
+            >
+
+              {{ persona.jerarquia }}
+              {{ persona.apellido }}, {{ persona.nombre }}
+
+            </span>
+
+          </div>
+
+        </div>
+
+        <!-- =====================================================
+             ASIGNACION INDIVIDUAL
+        ====================================================== -->
+
+        <div class="asignacion-panel mb-4">
+
+          <h6 class="fw-bold text-primary mb-3">
+            <i class="bi bi-person-plus-fill me-2"></i>
+            Asignar personal
+          </h6>
+
+          <fieldset [disabled]="cargando || aplicandoMultiple">
+
+            <div class="row g-3">
+
+              <!-- PERSONAL DISPONIBLE -->
+
+              <div class="col-lg-8">
+
+                <label
+                  class="form-label fw-semibold"
+                  for="personalServicio"
+                >
+                  Personal disponible
+                </label>
+
+                <select
+                  id="personalServicio"
+                  class="form-select"
+                  [ngModel]="personalSeleccionado"
+                  (ngModelChange)="cambiarPersonal($event)"
+                >
+
+                  <option [ngValue]="null">
+                    Seleccione personal
+                  </option>
+
+                  <option
+                    *ngFor="let persona of personalDisponible"
+                    [ngValue]="persona.idPersonal"
+                  >
+
+                    {{ persona.jerarquia }} -
+                    {{ persona.apellido }}, {{ persona.nombre }}
+
+                    {{
+                      esIntegranteGrupo(persona.idPersonal)
+                        ? '(GRUPO DE TURNO)'
+                        : ''
+                    }}
+
+                  </option>
+
+                </select>
+
+              </div>
+
+              <!-- HORARIO O SERVICIO -->
+
+              <div class="col-lg-4">
+
+                <label
+                  class="form-label fw-semibold"
+                  for="turnoServicio"
+                >
+                  Horario o servicio
+                </label>
+
+                <select
+                  id="turnoServicio"
+                  class="form-select"
+                  [ngModel]="turnoSeleccionado"
+                  (ngModelChange)="cambiarTurno($event)"
+                >
+
+                  <option
+                    *ngIf="!dia.turnoAnulado"
+                    value="MANANA"
+                    [disabled]="!puedeAsignarServicioRegular(dia)"
+                  >
+                    Mañana
+                  </option>
+
+                  <option
+                    *ngIf="!dia.turnoAnulado"
+                    value="TARDE"
+                    [disabled]="!puedeAsignarServicioRegular(dia)"
+                  >
+                    Tarde
+                  </option>
+
+                  <option value="ESPECIAL">
+                    Servicio especial
+                  </option>
+
+                </select>
+
+              </div>
+
+              <!-- REEMPLAZOS -->
+
+              <div
+                class="col-12"
+                *ngIf="
+                  dia.tipoDia === 'TURNO' &&
+                  !dia.turnoAnulado &&
+                  turnoSeleccionado !== 'ESPECIAL'
+                "
+              >
+
+                <label
+                  class="form-label fw-semibold"
+                  for="personalReemplazado"
+                >
+                  Reemplaza a (opcional)
+                </label>
+
+                <select
+                  id="personalReemplazado"
+                  class="form-select"
+                  [(ngModel)]="personalReemplazado"
+                  [disabled]="personalSeleccionado === null"
+                >
+
+                  <option [ngValue]="null">
+                    No corresponde reemplazo
+                  </option>
+
+                  <option
+                    *ngFor="let persona of posiblesReemplazados"
+                    [ngValue]="persona.idPersonal"
+                  >
+
+                    {{ persona.apellido }}, {{ persona.nombre }}
+
+                    {{
+                      dia.personalConLicencia.includes(persona.idPersonal)
+                        ? '(LICENCIA)'
+                        : ''
+                    }}
+
+                  </option>
+
+                </select>
+
+              </div>
+
+              <!-- SERVICIO ESPECIAL -->
+
+              <ng-container *ngIf="turnoSeleccionado === 'ESPECIAL'">
+
+                <div class="col-md-6">
+
+                  <label
+                    class="form-label fw-semibold"
+                    for="descripcionServicio"
+                  >
+                    Servicio asignado
+                  </label>
+
+                  <input
+                    id="descripcionServicio"
+                    type="text"
+                    class="form-control"
+                    [(ngModel)]="descripcionServicio"
+                    placeholder="Descripción del servicio"
+                  />
+
+                </div>
+
+                <div class="col-md-3">
+
+                  <label
+                    class="form-label fw-semibold"
+                    for="horaDesdeEspecial"
+                  >
+                    Hora desde
+                  </label>
+
+                  <input
+                    id="horaDesdeEspecial"
+                    type="time"
+                    class="form-control"
+                    [(ngModel)]="horaDesdeEspecial"
+                  />
+
+                </div>
+
+                <div class="col-md-3">
+
+                  <label
+                    class="form-label fw-semibold"
+                    for="horaHastaEspecial"
+                  >
+                    Hora hasta
+                  </label>
+
+                  <input
+                    id="horaHastaEspecial"
+                    type="time"
+                    class="form-control"
+                    [(ngModel)]="horaHastaEspecial"
+                  />
+
+                </div>
+
+              </ng-container>
+
+              <!-- OBSERVACIONES -->
+
+              <div class="col-12">
+
+                <label
+                  class="form-label fw-semibold"
+                  for="observacionesServicio"
+                >
+                  Observaciones
+                </label>
+
+                <textarea
+                  id="observacionesServicio"
+                  class="form-control"
+                  rows="2"
+                  [(ngModel)]="observaciones"
+                  placeholder="Observaciones adicionales"
+                ></textarea>
+
+              </div>
+
+              <div class="col-12 text-end">
+
+                <button
+                  type="button"
+                  class="btn btn-success"
+                  (click)="agregarAsignacion()"
+                  [disabled]="personalSeleccionado === null"
+                >
+
+                  <i class="bi bi-person-plus-fill me-2"></i>
+
+                  Agregar al servicio
+
+                </button>
+
+              </div>
+
+            </div>
+
+          </fieldset>
+
+        </div>
+
+        <!-- =====================================================
+             TURNOS MAÑANA Y TARDE
+        ====================================================== -->
+
+        <div
+          class="row g-4"
+          *ngIf="puedeAsignarServicioRegular(dia)"
+        >
+
+          <!-- TURNO MAÑANA -->
+
+          <div class="col-lg-6">
+
+            <div class="turno-panel h-100">
+
+              <div class="turno-header manana">
+
+                <div>
+
+                  <h6 class="fw-bold mb-1">
+                    <i class="bi bi-sun-fill me-2"></i>
+                    Turno mañana
+                  </h6>
+
+                  <small>
+                    {{ textoHorario(dia, 'MANANA') }}
+                  </small>
+
+                </div>
+
+                <span class="badge bg-light text-dark">
+                  {{ asignacionesPorTurno('MANANA').length }}
+                </span>
+
+              </div>
+
+              <ng-container
+                [ngTemplateOutlet]="tablaPersonal"
+                [ngTemplateOutletContext]="{
+                  $implicit: asignacionesPorTurno('MANANA')
+                }"
+              ></ng-container>
+
+            </div>
+
+          </div>
+
+          <!-- TURNO TARDE -->
+
+          <div class="col-lg-6">
+
+            <div class="turno-panel h-100">
+
+              <div class="turno-header tarde">
+
+                <div>
+
+                  <h6 class="fw-bold mb-1">
+                    <i class="bi bi-sunset-fill me-2"></i>
+                    Turno tarde
+                  </h6>
+
+                  <small>
+                    {{ textoHorario(dia, 'TARDE') }}
+                  </small>
+
+                </div>
+
+                <span class="badge bg-light text-dark">
+                  {{ asignacionesPorTurno('TARDE').length }}
+                </span>
+
+              </div>
+
+              <ng-container
+                [ngTemplateOutlet]="tablaPersonal"
+                [ngTemplateOutletContext]="{
+                  $implicit: asignacionesPorTurno('TARDE')
+                }"
+              ></ng-container>
+
+            </div>
+
+          </div>
+
+        </div>
+
+        <!-- =====================================================
+             SERVICIOS ESPECIALES
+        ====================================================== -->
+
+        <div class="turno-panel mt-4">
+
+          <div class="turno-header especial">
+
+            <h6 class="fw-bold mb-0">
+
+              <i class="bi bi-clipboard-check-fill me-2"></i>
+
+              Servicios especiales
+
+            </h6>
+
+            <span class="badge bg-light text-dark">
+              {{ asignacionesPorTurno('ESPECIAL').length }}
+            </span>
+
+          </div>
+
+          <ng-container
+            [ngTemplateOutlet]="tablaPersonal"
+            [ngTemplateOutletContext]="{
+              $implicit: asignacionesPorTurno('ESPECIAL')
+            }"
+          ></ng-container>
+
+        </div>
+
+      </div>
+
+    </div>
+
+  </div>
+
+  <!-- =====================================================
+       TABLA REUTILIZABLE
+  ====================================================== -->
+
+  <ng-template #tablaPersonal let-asignaciones>
+
+    <div class="table-responsive">
+
+      <table class="table table-hover align-middle mb-0">
+
+        <thead class="table-light">
+
+          <tr>
+
+            <th>Personal</th>
+
+            <th class="text-center">Horario</th>
+
+            <th class="text-center">Acciones</th>
+
+          </tr>
+
+        </thead>
+
+        <tbody>
+
+          <tr *ngFor="let item of asignaciones">
+
+            <!-- PERSONAL -->
+
+            <td>
+
+              <small class="text-muted">
+
+                {{ item.jerarquiaPersonal }}
+
+              </small>
+
+              <div class="fw-semibold">
+
+                {{ item.apellidoPersonal }},
+                {{ item.nombrePersonal }}
+
+              </div>
+
+              <div
+                class="small text-primary"
+                *ngIf="item.descripcion"
+              >
+                {{ item.descripcion }}
+              </div>
+
+              <div *ngIf="item.esReemplazo">
+
+                <span class="badge bg-warning text-dark">
+                  REEMPLAZO
+                </span>
+
+                <div class="small mt-1">
+                  Reemplaza a:
+                  {{ nombreCompleto(item.personalReemplazado) }}
+                </div>
+
+              </div>
+
+              <div
+                class="small text-muted"
+                *ngIf="item.observaciones"
+              >
+                {{ item.observaciones }}
+              </div>
+
+            </td>
+
+            <!-- HORARIO -->
+
+            <td class="text-center text-nowrap">
+
+              <ng-container
+                *ngIf="
+                  item.horaDesde && item.horaHasta;
+                  else sinHorario
+                "
+              >
+
+                {{ item.horaDesde }} - {{ item.horaHasta }}
+
+              </ng-container>
+
+              <ng-template #sinHorario>
+                Sin horario fijo
+              </ng-template>
+
+            </td>
+
+            <!-- ACCIONES -->
+
+            <td class="text-center text-nowrap">
+
+              <button
+                type="button"
+                class="btn btn-sm btn-outline-primary me-1"
+                *ngIf="item.tipoServicio !== 'ESPECIAL'"
+                (click)="cambiarHorario(item)"
+                [disabled]="aplicandoMultiple"
+                title="Cambiar mañana / tarde"
+                aria-label="Cambiar mañana o tarde"
+              >
+
+                <i class="bi bi-arrow-left-right"></i>
+
+              </button>
+
+              <button
+                type="button"
+                class="btn btn-sm btn-outline-danger"
+                (click)="quitarAsignacion(item)"
+                [disabled]="aplicandoMultiple"
+                title="Quitar asignación"
+                aria-label="Quitar asignación"
+              >
+
+                <i class="bi bi-trash"></i>
+
+              </button>
+
+            </td>
+
+          </tr>
+
+          <tr *ngIf="asignaciones.length === 0">
+
+            <td colspan="3" class="empty-state">
+
+              <i class="bi bi-person-x fs-3 d-block mb-2"></i>
+
+              No hay personal asignado.
+
+            </td>
+
+          </tr>
+
+        </tbody>
+
+      </table>
+
+    </div>
+
+  </ng-template>
+
+  <!-- CARGANDO -->
+
+  <div class="loading-overlay" *ngIf="cargando">
+
+    <div class="loading-box" role="status">
+
+      <div class="spinner-border text-primary mb-3"></div>
+
+      <div>Preparando semana de servicios...</div>
+
+    </div>
+
+  </div>
+
+</div>

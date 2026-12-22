@@ -140,6 +140,82 @@ input[readonly] {
 }
 
 /* ======================================================
+   ADMINISTRACION DE ROTACIONES
+====================================================== */
+
+.rotacion-anulada {
+  --bs-table-bg: #fff3f3;
+  --bs-table-hover-bg: #fde7e7;
+}
+
+.estado-rotacion {
+  min-width: 170px;
+}
+
+.motivo-anulacion {
+  max-width: 260px;
+  margin: 0 auto;
+
+  color: #842029;
+
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* ======================================================
+   BOTONES DE ACCIONES
+====================================================== */
+
+.acciones-rotacion {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  gap: 0.45rem;
+
+  flex-wrap: nowrap;
+
+  .btn {
+    width: 36px;
+    height: 36px;
+
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+
+    i {
+      font-size: 1rem;
+    }
+  }
+}
+
+/* ======================================================
+   HISTORIAL DE MODIFICACIONES
+====================================================== */
+
+.historial-card {
+  scroll-margin-top: 1.5rem;
+}
+
+.historial-table {
+  th {
+    font-size: 0.9rem;
+  }
+
+  td {
+    font-size: 0.9rem;
+  }
+
+  .motivo-historial {
+    min-width: 220px;
+    max-width: 360px;
+
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* ======================================================
    CARGANDO
 ====================================================== */
 

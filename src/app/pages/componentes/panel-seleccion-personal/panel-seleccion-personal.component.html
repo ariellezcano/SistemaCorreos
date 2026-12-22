@@ -64,28 +64,18 @@
     <!-- SERVICIOS DTI -->
 
     <div class="col-md-6 col-lg-4" *ngIf="puedeOperar">
-      <button
-        type="button"
-        class="dashboard-card servicios-card"
-        (click)="irAServicios()"
-      >
-        <div class="icon servicios-icon">
+      <div class="dashboard-card" (click)="irAServiciosDTI()">
+        <div class="icon bg-info">
           <i class="bi bi-calendar-week-fill"></i>
         </div>
 
         <h5>Servicios DTI</h5>
 
         <p>
-          Confección de planillas semanales, distribución del personal y
+          Confección de listas semanales, distribución del personal, turnos y
           servicios especiales.
         </p>
-
-        <span class="estado-desarrollo">
-          <i class="bi bi-tools me-1"></i>
-
-          PRÓXIMAMENTE
-        </span>
-      </button>
+      </div>
     </div>
 
     <!-- GRUPOS DE TURNO -->

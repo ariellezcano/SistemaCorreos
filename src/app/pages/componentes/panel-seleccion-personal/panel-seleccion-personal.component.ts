@@ -129,6 +129,13 @@ export class PanelSeleccionPersonalComponent implements OnInit {
   }
 
   // ==========================================
+  // SERVICIO DTI
+  // ==========================================
+  irAServiciosDTI(): void {
+    this.router.navigate(['/pages/abm_servicios_dti']);
+  }
+
+  // ==========================================
   // MODULOS PENDIENTES
   // ==========================================
 
