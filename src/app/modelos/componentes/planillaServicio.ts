@@ -207,3 +207,60 @@ export interface ResultadoConfirmacionServicio {
   advertencias: string[];
   tokenPrevisualizacion: string;
 }
+
+// ======================================================
+// RECTIFICACION DE PLANILLA CONFIRMADA
+// ======================================================
+
+// ID y ROWVERSION de la versión oficial vigente.
+export interface IniciarRectificacionServicio
+  extends PrevisualizarConfirmacionServicio {
+  motivoRectificacion: string;
+}
+
+// ID y ROWVERSION del borrador de rectificación.
+// Conserva el contrato de los siete días.
+export interface GuardarRectificacionServicio extends GuardarBorradorServicio {
+  idPlanillaServicio: number;
+  controlVersion: string;
+  motivoRectificacion: string;
+}
+
+// ======================================================
+// COPIAR SERVICIOS HABITUALES DE LA SEMANA ANTERIOR
+// ======================================================
+
+export type CopiarSemanaServicio = GuardarBorradorServicio;
+
+export interface AsignacionCopiaSemanaServicio {
+  fechaOrigen: string;
+  fechaDestino: string;
+  detalle: DetalleServicio;
+}
+
+export interface OmisionCopiaSemanaServicio {
+  fechaOrigen: string;
+  fechaDestino: string;
+  personal: number;
+  apellidoPersonal: string;
+  nombrePersonal: string;
+  tipoServicio: TipoServicioPlanilla;
+  turno: TurnoPlanilla | null;
+  codigo: string;
+  motivo: string;
+}
+
+export interface ResultadoCopiaSemanaServicio {
+  origen: PlanillaServicio;
+  fechaDesde: string;
+  fechaHasta: string;
+  idPlanillaServicio: number | null;
+  controlVersion: string | null;
+  totalOrigen: number;
+  totalExistentes: number;
+  totalCopiables: number;
+  totalOmitidas: number;
+  copiables: AsignacionCopiaSemanaServicio[];
+  omitidas: OmisionCopiaSemanaServicio[];
+  advertencias: string[];
+}

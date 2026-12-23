@@ -13,6 +13,11 @@ import {
   PrevisualizarConfirmacionServicio,
   ConfirmarPlanillaServicio,
   ResultadoConfirmacionServicio,
+  IniciarRectificacionServicio,
+  GuardarRectificacionServicio,
+  PlanillaServicio,
+  CopiarSemanaServicio,
+  ResultadoCopiaSemanaServicio,
 } from 'src/app/modelos/componentes/planillaServicio';
 
 @Injectable({
@@ -28,11 +33,13 @@ export class ServicioDTIService {
   // ======================================================
 
   previsualizar(fechaDesde: string): Observable<Results<ServicioSemana>> {
-    const params = new HttpParams().set('fechaDesde', fechaDesde);
+    const params = new HttpParams()
+      .set('fechaDesde', fechaDesde);
 
-    return this.http.get<Results<ServicioSemana>>(`${this.api}/Previsualizar`, {
-      params,
-    });
+    return this.http.get<Results<ServicioSemana>>(
+      `${this.api}/Previsualizar`,
+      { params }
+    );
   }
 
   // ======================================================
@@ -40,13 +47,14 @@ export class ServicioDTIService {
   // ======================================================
 
   obtenerPlanilla(
-    fechaDesde: string,
+    fechaDesde: string
   ): Observable<Results<PlanillaServicioDetalle>> {
-    const params = new HttpParams().set('fechaDesde', fechaDesde);
+    const params = new HttpParams()
+      .set('fechaDesde', fechaDesde);
 
     return this.http.get<Results<PlanillaServicioDetalle>>(
       `${this.api}/Planilla`,
-      { params },
+      { params }
     );
   }
 
@@ -55,11 +63,11 @@ export class ServicioDTIService {
   // ======================================================
 
   guardarBorrador(
-    item: GuardarBorradorServicio,
+    item: GuardarBorradorServicio
   ): Observable<Results<PlanillaServicioDetalle>> {
     return this.http.post<Results<PlanillaServicioDetalle>>(
       `${this.api}/GuardarBorrador`,
-      item,
+      item
     );
   }
 
@@ -68,11 +76,11 @@ export class ServicioDTIService {
   // ======================================================
 
   previsualizarConfirmacion(
-    item: PrevisualizarConfirmacionServicio,
+    item: PrevisualizarConfirmacionServicio
   ): Observable<Results<ResultadoConfirmacionServicio>> {
     return this.http.post<Results<ResultadoConfirmacionServicio>>(
       `${this.api}/PrevisualizarConfirmacion`,
-      item,
+      item
     );
   }
 
@@ -81,11 +89,90 @@ export class ServicioDTIService {
   // ======================================================
 
   confirmar(
-    item: ConfirmarPlanillaServicio,
+    item: ConfirmarPlanillaServicio
   ): Observable<Results<PlanillaServicioDetalle>> {
     return this.http.post<Results<PlanillaServicioDetalle>>(
       `${this.api}/Confirmar`,
-      item,
+      item
+    );
+  }
+
+  // ======================================================
+  // ADMINISTRACION DE RECTIFICACIONES
+  // ======================================================
+
+  iniciarRectificacion(
+    item: IniciarRectificacionServicio
+  ): Observable<Results<PlanillaServicioDetalle>> {
+    return this.http.post<Results<PlanillaServicioDetalle>>(
+      `${this.api}/IniciarRectificacion`, item
+    );
+  }
+
+  obtenerRectificacion(
+    fechaDesde: string
+  ): Observable<Results<PlanillaServicioDetalle>> {
+    const params = new HttpParams().set('fechaDesde', fechaDesde);
+    return this.http.get<Results<PlanillaServicioDetalle>>(
+      `${this.api}/Rectificacion`, { params }
+    );
+  }
+
+  guardarRectificacion(
+    item: GuardarRectificacionServicio
+  ): Observable<Results<PlanillaServicioDetalle>> {
+    return this.http.post<Results<PlanillaServicioDetalle>>(
+      `${this.api}/GuardarRectificacion`, item
+    );
+  }
+
+  cancelarRectificacion(
+    item: PrevisualizarConfirmacionServicio
+  ): Observable<Results<PlanillaServicioDetalle>> {
+    return this.http.post<Results<PlanillaServicioDetalle>>(
+      `${this.api}/CancelarRectificacion`, item
+    );
+  }
+
+  // ======================================================
+  // COPIAR SEMANA ANTERIOR (PREVISUALIZACION)
+  // ======================================================
+
+  previsualizarCopiaSemana(
+    item: CopiarSemanaServicio
+  ): Observable<Results<ResultadoCopiaSemanaServicio>> {
+    return this.http.post<Results<ResultadoCopiaSemanaServicio>>(
+      `${this.api}/PrevisualizarCopiaSemana`, item
+    );
+  }
+
+  // ======================================================
+  // DESCARGAR PLANILLA GUARDADA EN PDF O PNG
+  // ======================================================
+
+  exportarPlanilla(
+    idPlanillaServicio: number,
+    controlVersion: string,
+    formato: 'pdf' | 'png'
+  ): Observable<Blob> {
+    const params = new HttpParams().set('controlVersion', controlVersion);
+
+    return this.http.get(
+      `${this.api}/Exportar/${idPlanillaServicio}/${formato}`,
+      { params, responseType: 'blob' }
+    );
+  }
+
+  listarVersiones(fechaDesde: string): Observable<Results<PlanillaServicio>> {
+    const params = new HttpParams().set('fechaDesde', fechaDesde);
+    return this.http.get<Results<PlanillaServicio>>(
+      `${this.api}/Versiones`, { params }
+    );
+  }
+
+  obtenerVersion(idPlanillaServicio: number): Observable<Results<PlanillaServicioDetalle>> {
+    return this.http.get<Results<PlanillaServicioDetalle>>(
+      `${this.api}/Version/${idPlanillaServicio}`
     );
   }
 }

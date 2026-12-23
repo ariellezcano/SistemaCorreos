@@ -285,3 +285,21 @@
     width: 100%;
   }
 }
+
+/* RECTIFICACION DE LA PLANILLA */
+.rectificacion-panel {
+  background: #fffbeb;
+  border: 1px solid #f3d78d;
+  border-left: 4px solid #e0a800;
+  border-radius: 10px;
+  padding: 1rem 1.15rem;
+  overflow-wrap: anywhere;
+}
+
+.btn-rectificacion {
+  padding: 0.65rem 1rem;
+}
+
+@media (max-width: 576px) {
+  .btn-rectificacion { width: 100%; }
+}

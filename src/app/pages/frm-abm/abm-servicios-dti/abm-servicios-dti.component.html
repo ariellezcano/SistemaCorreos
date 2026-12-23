@@ -105,6 +105,9 @@
               <span class="badge bg-warning text-dark" *ngIf="cambiosPendientes">
                 <i class="bi bi-exclamation-circle me-1"></i> CAMBIOS SIN GUARDAR
               </span>
+              <span class="badge bg-success" *ngIf="mostrandoVigente">
+                <i class="bi bi-check-circle-fill me-1"></i> VIGENTE
+              </span>
               <span class="badge bg-secondary" *ngIf="soloLectura">
                 <i class="bi bi-lock-fill me-1"></i> SOLO CONSULTA
               </span>
@@ -121,18 +124,97 @@
             </ng-template>
           </div>
           <div class="acciones-planilla d-flex flex-wrap gap-2 align-items-center">
+            <!-- Descargar siempre una versión almacenada -->
+            <ng-container *ngIf="planilla && planilla.estado !== 'ANULADA'">
+              <button type="button" class="btn btn-outline-danger"
+                (click)="descargarPlanilla('pdf')" [disabled]="!puedeExportarPlanilla">
+                <i class="bi bi-file-earmark-pdf-fill me-2"></i> Descargar PDF
+              </button>
+              <button type="button" class="btn btn-outline-success"
+                (click)="descargarPlanilla('png')" [disabled]="!puedeExportarPlanilla">
+                <i class="bi bi-file-earmark-image-fill me-2"></i> Descargar PNG
+              </button>
+            </ng-container>
+            <button type="button" class="btn btn-outline-primary"
+              *ngIf="!soloLectura && !esRectificacion"
+              (click)="copiarSemanaAnterior()" [disabled]="!puedeCopiarSemana">
+              <i class="bi bi-files me-2"></i> Copiar semana anterior
+            </button>
             <button type="button" class="btn btn-success btn-guardar-planilla"
               *ngIf="!soloLectura"
               (click)="guardarBorrador()" [disabled]="!puedeGuardarBorrador">
               <i class="bi bi-save2-fill me-2"></i>
-              {{ guardando ? 'Guardando...' : (planilla && !cambiosPendientes ? 'Actualizar borrador' : 'Guardar borrador') }}
+              {{ guardando ? 'Guardando...' : (esRectificacion ? 'Guardar rectificación' : (planilla && !cambiosPendientes ? 'Actualizar borrador' : 'Guardar borrador')) }}
             </button>
             <button type="button" class="btn btn-primary btn-confirmar-planilla"
               *ngIf="puedeOficializar && !soloLectura"
               (click)="confirmarPlanilla()" [disabled]="!puedeConfirmarPlanilla">
-              <i class="bi bi-shield-check me-2"></i> Confirmar planilla
+              <i class="bi bi-shield-check me-2"></i> {{ esRectificacion ? 'Confirmar rectificación' : 'Confirmar planilla' }}
+            </button>
+            <button type="button" class="btn btn-outline-primary btn-rectificacion"
+              *ngIf="puedeOficializar && mostrandoVigente && !rectificacionPendiente"
+              (click)="iniciarRectificacion()" [disabled]="!puedeIniciarRectificacion">
+              <i class="bi bi-pencil-square me-2"></i> Rectificar planilla
+            </button>
+            <button type="button" class="btn btn-warning btn-rectificacion"
+              *ngIf="puedeOficializar && mostrandoVigente && rectificacionPendiente"
+              (click)="continuarRectificacion()" [disabled]="ocupado || requiereRecargar">
+              <i class="bi bi-pencil-square me-2"></i> Continuar rectificación
+            </button>
+            <button type="button" class="btn btn-outline-secondary btn-rectificacion"
+              *ngIf="esRectificacion && puedeOficializar"
+              (click)="volverPlanillaVigente()" [disabled]="ocupado">
+              <i class="bi bi-file-earmark-check me-2"></i> Ver planilla vigente
+            </button>
+            <button type="button" class="btn btn-outline-danger btn-rectificacion"
+              *ngIf="esRectificacion && puedeOficializar"
+              (click)="cancelarRectificacion()" [disabled]="ocupado || requiereRecargar">
+              <i class="bi bi-x-circle me-2"></i> Cancelar rectificación
             </button>
           </div>
+        </div>
+
+        <p class="small text-muted mt-3 mb-0" *ngIf="!planilla || cambiosPendientes">
+          Guardá los cambios antes de descargar la planilla.
+        </p>
+        <p class="small text-muted mt-3 mb-0" *ngIf="planilla?.estado === 'BORRADOR' && !cambiosPendientes">
+          Las descargas del borrador se identifican como no oficiales y no incluyen firma ni sello.
+        </p>
+        <p class="small text-muted mt-3 mb-0" *ngIf="planilla">
+          Si el documento tiene varias páginas, la opción PNG descarga todas las imágenes en un ZIP.
+        </p>
+
+        <div class="rectificacion-panel mt-3" *ngIf="esRectificacion && planillaVigente as vigente">
+          <div class="d-flex flex-wrap align-items-center gap-2">
+            <i class="bi bi-shield-check text-success"></i>
+            <strong>Versión oficial {{ vigente.version }} vigente</strong>
+            <span class="badge bg-success">CONFIRMADA</span>
+          </div>
+          <p class="small mb-2 mt-2">
+            Estás editando la versión {{ planilla?.version }}. La versión oficial no cambiará hasta que confirmes esta rectificación.
+          </p>
+          <label class="form-label fw-semibold" for="motivoRectificacion">Motivo de rectificación *</label>
+          <textarea id="motivoRectificacion" class="form-control" maxlength="500" rows="2"
+            [(ngModel)]="motivoRectificacion" [readonly]="soloLectura || requiereRecargar"
+            [disabled]="ocupado" placeholder="Indicar motivo de la rectificación"></textarea>
+          <small class="text-muted d-block text-end">{{ motivoRectificacion.length }}/500</small>
+        </div>
+
+        <div class="rectificacion-panel mt-3"
+          *ngIf="mostrandoVigente && puedeOficializar && rectificacionPendiente as pendiente">
+          <i class="bi bi-pencil-square me-2"></i>
+          <strong>Rectificación pendiente · Versión {{ pendiente.version }}</strong>
+          <div class="small mt-1">Motivo: {{ pendiente.motivoRectificacion }}</div>
+          <div class="small mt-1">El borrador está guardado. Esta planilla continúa siendo la oficial.</div>
+        </div>
+
+        <div class="small text-muted mt-3" *ngIf="mostrandoVigente && planilla?.motivoRectificacion">
+          <strong>Motivo de la rectificación confirmada:</strong> {{ planilla?.motivoRectificacion }}
+        </div>
+
+        <div class="alert alert-warning mt-3 mb-0" *ngIf="avisoRectificacion">
+          <i class="bi bi-info-circle me-1"></i> {{ avisoRectificacion }}
+          Consulte nuevamente la semana para verificar el estado de la rectificación.
         </div>
 
         <p class="text-muted small mt-3 mb-0"
@@ -402,6 +484,21 @@
           <ul class="mb-0 mt-2"><li *ngFor="let mensaje of advertenciasDia(dia)">{{ mensaje }}</li></ul>
         </div>
 
+        <div class="alert alert-warning d-flex flex-wrap align-items-center justify-content-between gap-2"
+          *ngIf="esRectificacion && requiereActualizarDia(dia)">
+          <div>
+            <strong>Este día conserva su configuración anterior.</strong>
+            <div class="small">Para modificarlo, primero actualizá expresamente el contexto. Si no lo modificás, se conservará tal como fue confirmado.</div>
+          </div>
+          <button class="btn btn-outline-warning text-dark" type="button"
+            (click)="actualizarContextoDia(dia)" [disabled]="!puedeEditar">
+            <i class="bi bi-arrow-repeat me-1"></i> Actualizar este día
+          </button>
+        </div>
+        <div class="small text-muted mb-3" *ngIf="esRectificacion && diaSinCambiosOficiales(dia)">
+          <i class="bi bi-check-circle me-1"></i> Día sin cambios respecto de la planilla oficial.
+        </div>
+
         <!-- MODALIDAD INDEPENDIENTE POR HORARIO -->
         <div class="modalidades-panel mb-4">
           <h6 class="fw-bold text-primary mb-3">
@@ -415,8 +512,8 @@
               <select id="modalidadManana" class="form-select"
                 [ngModel]="dia.modalidadManana"
                 (ngModelChange)="cambiarModalidadHorario('MANANA', $event)"
-                [disabled]="!puedeEditar || opcionesModalidad(dia, 'MANANA').length < 2">
-                <option *ngFor="let modalidad of (soloLectura ? [dia.modalidadManana] : opcionesModalidad(dia, 'MANANA'))" [ngValue]="modalidad">
+                [disabled]="!puedeEditarDia(dia) || opcionesModalidad(dia, 'MANANA').length < 2">
+                <option *ngFor="let modalidad of (soloLectura || requiereActualizarDia(dia) ? [dia.modalidadManana] : opcionesModalidad(dia, 'MANANA'))" [ngValue]="modalidad">
                   {{ textoModalidad(modalidad) }}
                 </option>
               </select>
@@ -431,8 +528,8 @@
               <select id="modalidadTarde" class="form-select"
                 [ngModel]="dia.modalidadTarde"
                 (ngModelChange)="cambiarModalidadHorario('TARDE', $event)"
-                [disabled]="!puedeEditar || opcionesModalidad(dia, 'TARDE').length < 2">
-                <option *ngFor="let modalidad of (soloLectura ? [dia.modalidadTarde] : opcionesModalidad(dia, 'TARDE'))" [ngValue]="modalidad">
+                [disabled]="!puedeEditarDia(dia) || opcionesModalidad(dia, 'TARDE').length < 2">
+                <option *ngFor="let modalidad of (soloLectura || requiereActualizarDia(dia) ? [dia.modalidadTarde] : opcionesModalidad(dia, 'TARDE'))" [ngValue]="modalidad">
                   {{ textoModalidad(modalidad) }}
                 </option>
               </select>
@@ -458,7 +555,7 @@
         </div>
 
         <!-- GRUPO PROGRAMADO -->
-        <div class="grupo-panel mb-4" *ngIf="!soloLectura && tieneHorarioTurno(dia) && tieneGrupoVigente(dia)">
+        <div class="grupo-panel mb-4" *ngIf="!soloLectura && !requiereActualizarDia(dia) && tieneHorarioTurno(dia) && tieneGrupoVigente(dia)">
           <h6 class="fw-bold"><i class="bi bi-people-fill me-2"></i> Integrantes del grupo programado</h6>
           <div class="d-flex flex-wrap gap-2">
             <span class="badge p-2" *ngFor="let id of dia.integrantesGrupo"
@@ -481,9 +578,9 @@
         </div>
 
         <!-- ASIGNACION INDIVIDUAL -->
-        <div class="asignacion-panel mb-4" *ngIf="!soloLectura">
+        <div class="asignacion-panel mb-4" *ngIf="!soloLectura && !requiereActualizarDia(dia)">
           <h6 class="fw-bold text-primary mb-3"><i class="bi bi-person-plus-fill me-2"></i> Asignar personal</h6>
-          <fieldset [disabled]="!puedeEditar">
+          <fieldset [disabled]="!puedeEditarDia(dia)">
             <div class="row g-3">
               <div class="col-12">
                 <small class="text-muted">Una persona puede cumplir más de un servicio el mismo día, siempre que no se superpongan los horarios.</small>
@@ -505,6 +602,10 @@
                   <option value="TARDE" [disabled]="!puedeAsignarHorario(dia, 'TARDE')">Tarde - {{ textoModalidad(dia.modalidadTarde) }}</option>
                   <option value="ESPECIAL">Servicio especial</option>
                 </select>
+                <small class="text-muted d-block mt-1"
+                  *ngIf="turnoSeleccionado !== 'ESPECIAL' && obtenerHorario(dia, turnoSeleccionado === 'MANANA' ? 'MANANA' : 'TARDE') as horario">
+                  Horario configurado para nuevas asignaciones: {{ horario.horaDesde }} a {{ horario.horaHasta }}
+                </small>
               </div>
               <div class="col-12" *ngIf="
                 (turnoSeleccionado === 'MANANA' && dia.modalidadManana === 'INHABIL') ||
@@ -641,16 +742,16 @@
             <td class="text-center text-nowrap" *ngIf="!soloLectura">
               <button type="button" class="btn btn-sm btn-outline-primary me-1"
                 *ngIf="item.tipoServicio !== 'ESPECIAL'" (click)="cambiarHorario(item)"
-                [disabled]="!puedeEditar" title="Cambiar mañana / tarde" aria-label="Cambiar mañana o tarde">
+                [disabled]="!puedeEditarDia(diaSeleccionado)" title="Cambiar mañana / tarde" aria-label="Cambiar mañana o tarde">
                 <i class="bi bi-arrow-left-right"></i>
               </button>
               <button type="button" class="btn btn-sm btn-outline-primary me-1"
                 *ngIf="item.tipoServicio === 'ESPECIAL'" (click)="editarHorarioEspecial(item)"
-                [disabled]="!puedeEditar" title="Editar horario especial" aria-label="Editar horario especial">
+                [disabled]="!puedeEditarDia(diaSeleccionado)" title="Editar horario especial" aria-label="Editar horario especial">
                 <i class="bi bi-pencil-square"></i>
               </button>
               <button type="button" class="btn btn-sm btn-outline-danger" (click)="quitarAsignacion(item)"
-                [disabled]="!puedeEditar" title="Quitar asignación" aria-label="Quitar asignación">
+                [disabled]="!puedeEditarDia(diaSeleccionado)" title="Quitar asignación" aria-label="Quitar asignación">
                 <i class="bi bi-trash"></i>
               </button>
             </td>
@@ -665,7 +766,7 @@
 
   <!-- CARGANDO -->
   <div class="loading-overlay"
-    *ngIf="cargando || guardando || faseConfirmacion === 'VALIDANDO' || faseConfirmacion === 'CONFIRMANDO'">
+    *ngIf="cargando || guardando || exportandoPlanilla !== null || faseCopiaSemana === 'PREVISUALIZANDO' || operacionRectificacion !== null || faseConfirmacion === 'VALIDANDO' || faseConfirmacion === 'CONFIRMANDO'">
     <div class="loading-box" role="status">
       <div class="spinner-border text-primary mb-3"></div>
       <div *ngIf="faseConfirmacion === 'VALIDANDO'; else otraOperacion">Validando planilla semanal...</div>
@@ -673,7 +774,7 @@
         <div *ngIf="faseConfirmacion === 'CONFIRMANDO'; else operacionAnterior">Confirmando planilla semanal...</div>
       </ng-template>
       <ng-template #operacionAnterior>
-        <div>{{ guardando ? 'Guardando planilla semanal...' : 'Consultando semana de servicios...' }}</div>
+        <div>{{ exportandoPlanilla ? 'Generando archivo ' + exportandoPlanilla.toUpperCase() + '...' : faseCopiaSemana === 'PREVISUALIZANDO' ? 'Comprobando asignaciones de la semana anterior...' : operacionRectificacion === 'INICIANDO' ? 'Creando borrador de rectificación...' : operacionRectificacion === 'CANCELANDO' ? 'Cancelando rectificación...' : guardando ? 'Guardando planilla semanal...' : 'Consultando semana de servicios...' }}</div>
       </ng-template>
     </div>
   </div>

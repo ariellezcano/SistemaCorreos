@@ -11,7 +11,8 @@ export type NavbarModo =
   | 'insumos'
   | 'novedades'
   | 'personal'
-  | 'reportes';
+  | 'reportes'
+  | 'servicios';
 
 @Injectable({ providedIn: 'root' })
 export class NavbarService {

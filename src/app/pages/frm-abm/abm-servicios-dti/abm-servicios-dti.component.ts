@@ -24,6 +24,10 @@ import {
   PrevisualizarConfirmacionServicio,
   ConfirmarPlanillaServicio,
   ResultadoConfirmacionServicio,
+  IniciarRectificacionServicio,
+  GuardarRectificacionServicio,
+  CopiarSemanaServicio,
+  ResultadoCopiaSemanaServicio,
 } from 'src/app/modelos/componentes/planillaServicio';
 
 type Turno = 'MANANA' | 'TARDE';
@@ -58,6 +62,8 @@ export class AbmServiciosDtiComponent implements OnInit {
 
   // PERSISTENCIA DE PLANILLA
   guardando = false;
+  exportandoPlanilla: 'pdf' | 'png' | null = null;
+  faseCopiaSemana: 'PREVISUALIZANDO' | 'REVISION' | null = null;
   rol = '';
   faseConfirmacion: 'VALIDANDO' | 'REVISION' | 'CONFIRMANDO' | null = null;
   planilla: PlanillaServicio | null = null;
@@ -68,6 +74,16 @@ export class AbmServiciosDtiComponent implements OnInit {
   avisoContexto = '';
   requiereRecargar = false;
   private huellaGuardada = '';
+
+  // RECTIFICACIONES: la planilla visible y la vigente son independientes.
+  gestionRectificacion = false;
+  operacionRectificacion: 'INICIANDO' | 'CANCELANDO' | null = null;
+  planillaVigente: PlanillaServicio | null = null;
+  rectificacionPendiente: PlanillaServicio | null = null;
+  motivoRectificacion = '';
+  avisoRectificacion = '';
+  private origenRectificacion: PlanillaServicioDetalle | null = null;
+  private diasConfiguracionActual: DiaServicioPorHorario[] = [];
 
   // ASIGNACION INDIVIDUAL
   personalSeleccionado: number | null = null;
@@ -109,13 +125,15 @@ export class AbmServiciosDtiComponent implements OnInit {
   // ======================================================
 
   get ocupado(): boolean {
-    return this.cargando || this.guardando || this.aplicandoMultiple ||
-      this.faseConfirmacion !== null;
+    return this.cargando || this.guardando || this.aplicandoMultiple || this.gestionRectificacion ||
+      this.faseConfirmacion !== null || this.faseCopiaSemana !== null ||
+      this.exportandoPlanilla !== null;
   }
 
   get soloLectura(): boolean {
     return this.contextoNoDisponible ||
-      (!!this.planilla && this.planilla.estado !== 'BORRADOR');
+      (!!this.planilla && this.planilla.estado !== 'BORRADOR') ||
+      (this.esRectificacion && !this.puedeOficializar);
   }
 
   get puedeEditar(): boolean {
@@ -126,19 +144,52 @@ export class AbmServiciosDtiComponent implements OnInit {
   get puedeGuardarBorrador(): boolean {
     // Permitir actualizar un borrador sin cambios manuales: la API
     // vuelve a tomar nombres, jerarquías y demás datos vigentes.
-    return this.puedeEditar && this.dias.length === 7;
+    return this.puedeEditar && this.dias.length === 7 &&
+      (!this.esRectificacion || (!!this.origenRectificacion &&
+        this.motivoRectificacion.trim().length > 0 &&
+        this.motivoRectificacion.trim().length <= 500));
   }
 
   get puedeOficializar(): boolean {
     return this.rol === 'DEVELOPER' || this.rol === 'MANAGER';
   }
 
+  get esRectificacion(): boolean {
+    return this.planilla?.estado === 'BORRADOR' &&
+      this.planilla.version > 1 && this.planilla.planillaAnterior != null;
+  }
+
+  get mostrandoVigente(): boolean {
+    return this.planilla?.estado === 'CONFIRMADA' && this.planilla.vigente === true;
+  }
+
+  get puedeIniciarRectificacion(): boolean {
+    return this.puedeOficializar && this.mostrandoVigente &&
+      !this.rectificacionPendiente && !this.avisoRectificacion &&
+      !this.requiereRecargar && !this.ocupado &&
+      !!this.planilla?.controlVersion;
+  }
+
+  private get tieneCambiosRespectoVigente(): boolean {
+    return !!this.origenRectificacion &&
+      this.huellaSolicitud(this.armarSolicitud()) !==
+        this.huellaSolicitud(this.solicitudGuardada(this.origenRectificacion));
+  }
+
   get motivoNoConfirmar(): string {
     if (!this.puedeOficializar) return 'No tiene permisos para confirmar.';
     if (!this.planilla) return 'Primero guarde el borrador de la semana.';
     if (this.planilla.estado !== 'BORRADOR') return 'La planilla no es un borrador.';
-    if (this.planilla.version !== 1 || this.planilla.planillaAnterior != null)
-      return 'La planilla requiere una operación de rectificación.';
+    if (this.esRectificacion) {
+      if (!this.origenRectificacion ||
+          this.planilla.planillaAnterior !== this.origenRectificacion.planilla.idPlanillaServicio)
+        return 'No se pudo verificar la versión oficial de origen.';
+      if (!this.motivoRectificacion.trim()) return 'Ingrese el motivo de rectificación.';
+      if (!this.tieneCambiosRespectoVigente)
+        return 'Realice algún cambio en la planilla u observaciones antes de confirmar.';
+    } else if (this.planilla.version !== 1 || this.planilla.planillaAnterior != null) {
+      return 'La relación de versiones no es válida.';
+    }
     if (this.requiereRecargar) return 'Consulte nuevamente la semana para verificar su estado.';
     if (this.contextoNoDisponible) return 'Consulte la configuración vigente antes de confirmar.';
     if (this.ocupado) return 'Hay una operación en curso.';
@@ -155,7 +206,7 @@ export class AbmServiciosDtiComponent implements OnInit {
   }
 
   get estadoPlanillaTexto(): string {
-    return this.planilla?.estado || 'SIN GUARDAR';
+    return this.esRectificacion ? 'BORRADOR DE RECTIFICACIÓN' : (this.planilla?.estado || 'SIN GUARDAR');
   }
 
   get cantidadPersonalAsignado(): number {
@@ -181,7 +232,9 @@ export class AbmServiciosDtiComponent implements OnInit {
       this.restaurarFechaConsulta();
       return;
     }
-    await this.cargarSemana(fecha);
+    const retomar = this.esRectificacion &&
+      this.fechaISO(this.planilla!.fechaDesde) === fecha;
+    await this.cargarSemana(fecha, retomar);
   }
 
   private restaurarFechaConsulta(): void {
@@ -221,6 +274,175 @@ export class AbmServiciosDtiComponent implements OnInit {
     }
   }
 
+  private async consultarRectificacionGuardada(fecha: string): Promise<PlanillaServicioDetalle | null> {
+    try {
+      const resultado = this.resultadoApi(
+        await firstValueFrom(this.wsdl.obtenerRectificacion(fecha))
+      );
+      if (resultado?.code === '404') return null;
+      if (resultado?.code !== '200' || !resultado.dato)
+        throw new Error(resultado?.message || 'No fue posible consultar la rectificación.');
+      this.validarPlanillaRecibida(resultado.dato, fecha);
+      return resultado.dato as PlanillaServicioDetalle;
+    } catch (error: any) {
+      let cuerpo = error?.error;
+      if (typeof cuerpo === 'string') {
+        try { cuerpo = JSON.parse(cuerpo); } catch { cuerpo = null; }
+      }
+      if (error?.status === 404 && cuerpo?.code === '404') return null;
+      throw error;
+    }
+  }
+
+  private validarVinculoRectificacion(
+    datos: PlanillaServicioDetalle, origen: PlanillaServicio
+  ): void {
+    const p = datos.planilla;
+    if (!origen || origen.estado !== 'CONFIRMADA' || !origen.vigente ||
+        !origen.activo || p.estado !== 'BORRADOR' || p.vigente || !p.activo ||
+        p.idPlanillaServicio === origen.idPlanillaServicio ||
+        p.planillaAnterior !== origen.idPlanillaServicio || p.version <= origen.version ||
+        p.fechaConfirmacion != null || p.usuarioConfirma != null ||
+        !p.motivoRectificacion?.trim() ||
+        this.fechaISO(p.fechaDesde) !== this.fechaISO(origen.fechaDesde) ||
+        this.fechaISO(p.fechaHasta) !== this.fechaISO(origen.fechaHasta)) {
+      throw new Error('El borrador de rectificación no corresponde a la planilla vigente.');
+    }
+  }
+
+  async iniciarRectificacion(): Promise<void> {
+    if (!this.puedeIniciarRectificacion || !this.planilla) return;
+    const origen = this.planilla;
+    const fecha = this.fechaISO(origen.fechaDesde);
+    let enviado = false;
+    this.gestionRectificacion = true;
+    try {
+      const respuesta = await Swal.fire({
+        title: 'Iniciar rectificación',
+        text: 'La versión ' + origen.version + ' seguirá vigente hasta confirmar la nueva planilla.',
+        input: 'textarea',
+        inputPlaceholder: 'Motivo de la rectificación (directiva, cambios de servicio, etc.)',
+        inputAttributes: { maxlength: '500', 'aria-label': 'Motivo de rectificación' },
+        inputValidator: valor => !String(valor || '').trim()
+          ? 'Ingrese el motivo de rectificación.' :
+          String(valor).trim().length > 500 ? 'Máximo 500 caracteres.' : undefined,
+        showCancelButton: true,
+        confirmButtonText: 'Crear borrador',
+        cancelButtonText: 'Cancelar',
+      });
+      const motivo = String(respuesta.value || '').trim();
+      if (!respuesta.isConfirmed || !motivo || motivo.length > 500 ||
+          this.planilla !== origen || !this.puedeOficializar) return;
+
+      const item: IniciarRectificacionServicio = {
+        idPlanillaServicio: origen.idPlanillaServicio,
+        controlVersion: origen.controlVersion,
+        motivoRectificacion: motivo,
+      };
+      enviado = true;
+      this.operacionRectificacion = 'INICIANDO';
+      const resultado = this.resultadoApi(await firstValueFrom(this.wsdl.iniciarRectificacion(item)));
+      if (resultado?.code !== '201' || !resultado.dato)
+        throw new Error(resultado?.message || 'No se recibió el borrador de rectificación.');
+      const borrador = resultado.dato as PlanillaServicioDetalle;
+      this.validarPlanillaRecibida(borrador, fecha);
+      this.validarVinculoRectificacion(borrador, origen);
+      if (borrador.planilla.motivoRectificacion?.trim() !== motivo)
+        throw new Error('No se pudo comprobar el motivo almacenado.');
+
+      // Recuperar ambas versiones; si falla la consulta posterior, impedir
+      // que el usuario vuelva a iniciar otra rectificación a ciegas.
+      this.requiereRecargar = true;
+      await this.cargarSemana(fecha, true);
+    } catch (error: any) {
+      this.tratarErrorRectificacion(error, enviado);
+      this.operacionRectificacion = null;
+      await Swal.fire('No se pudo completar la operación',
+        this.errorApi(error, 'No fue posible iniciar la rectificación.') +
+          (this.requiereRecargar ? ' Consulte nuevamente la semana.' : ''), 'warning');
+    } finally {
+      this.operacionRectificacion = null;
+      this.gestionRectificacion = false;
+    }
+  }
+
+  async continuarRectificacion(): Promise<void> {
+    if (!this.puedeOficializar || !this.mostrandoVigente ||
+        !this.rectificacionPendiente || this.ocupado || this.requiereRecargar) return;
+    await this.cargarSemana(this.fechaISO(this.planilla!.fechaDesde), true);
+  }
+
+  async volverPlanillaVigente(): Promise<void> {
+    if (!this.esRectificacion || this.ocupado) return;
+    if (!(await this.confirmarCambiosPendientes())) return;
+    await this.cargarSemana(this.fechaISO(this.planilla!.fechaDesde), false);
+  }
+
+  async cancelarRectificacion(): Promise<void> {
+    if (!this.esRectificacion || !this.puedeOficializar ||
+        this.ocupado || this.requiereRecargar || !this.planilla) return;
+    const borrador = this.planilla;
+    const fecha = this.fechaISO(borrador.fechaDesde);
+    let enviado = false;
+    this.gestionRectificacion = true;
+    try {
+      const respuesta = await Swal.fire({
+        title: '¿Cancelar el borrador de rectificación?',
+        text: 'Se anulará la versión ' + borrador.version +
+          '. Los cambios no guardados se perderán y la planilla oficial seguirá vigente.',
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonText: 'Cancelar rectificación',
+        cancelButtonText: 'Conservar borrador',
+        confirmButtonColor: '#dc3545',
+      });
+      if (!respuesta.isConfirmed || this.planilla !== borrador || !this.puedeOficializar) return;
+
+      enviado = true;
+      this.operacionRectificacion = 'CANCELANDO';
+      const resultado = this.resultadoApi(await firstValueFrom(this.wsdl.cancelarRectificacion({
+        idPlanillaServicio: borrador.idPlanillaServicio,
+        controlVersion: borrador.controlVersion,
+      })));
+      if (resultado?.code !== '200' || !resultado.dato)
+        throw new Error(resultado?.message || 'No se recibió el resultado de cancelación.');
+      const anulada = resultado.dato as PlanillaServicioDetalle;
+      this.validarPlanillaRecibida(anulada, fecha);
+      if (anulada.planilla.idPlanillaServicio !== borrador.idPlanillaServicio ||
+          anulada.planilla.version !== borrador.version || anulada.planilla.vigente ||
+          anulada.planilla.planillaAnterior !== borrador.planillaAnterior ||
+          anulada.planilla.estado !== 'ANULADA' ||
+          !anulada.planilla.controlVersion ||
+          anulada.planilla.controlVersion === borrador.controlVersion)
+        throw new Error('No se pudo verificar la cancelación de la rectificación.');
+
+      this.requiereRecargar = true;
+      await this.cargarSemana(fecha);
+      this.operacionRectificacion = null;
+      if (!this.requiereRecargar) {
+        await Swal.fire('Rectificación cancelada',
+          'El borrador fue anulado. La planilla oficial no fue modificada por esta cancelación.', 'success');
+      }
+    } catch (error: any) {
+      this.tratarErrorRectificacion(error, enviado);
+      this.operacionRectificacion = null;
+      await Swal.fire('No se pudo completar la operación',
+        this.errorApi(error, 'No fue posible cancelar la rectificación.') +
+          (this.requiereRecargar ? ' Consulte nuevamente la semana antes de continuar.' : ''), 'warning');
+    } finally {
+      this.operacionRectificacion = null;
+      this.gestionRectificacion = false;
+    }
+  }
+
+  private tratarErrorRectificacion(error: any, enviado: boolean): void {
+    if (error?.status === 409 ||
+        (enviado && (error?.status === 0 || error?.status >= 500 ||
+          typeof error?.status !== 'number'))) {
+      this.requiereRecargar = true;
+    }
+  }
+
   private validarPlanillaRecibida(datos: PlanillaServicioDetalle, fecha: string): void {
     const p = datos?.planilla;
     if (!p || !(p.idPlanillaServicio > 0) ||
@@ -243,12 +465,64 @@ export class AbmServiciosDtiComponent implements OnInit {
     }
   }
 
-  private async cargarSemana(fecha: string): Promise<void> {
+  private prepararDiasActuales(semana: ServicioSemana): DiaServicioPorHorario[] {
+    return semana.dias.map((dia): DiaServicioPorHorario => {
+      const turnoAnulado = dia.turnoAnulado === true;
+      const tipoDia = turnoAnulado ? 'LABORABLE' : dia.tipoDia;
+      const modalidad: ModalidadHorario = tipoDia === 'TURNO' ? 'TURNO' :
+        tipoDia === 'INHABIL' ? 'INHABIL' : 'LABORABLE';
+      return {
+        ...dia,
+        tipoDia,
+        tipoDiaOriginal: tipoDia,
+        modalidadManana: modalidad,
+        modalidadTarde: modalidad,
+        modalidadMananaOriginal: modalidad,
+        modalidadTardeOriginal: modalidad,
+        turnoAnulado,
+        motivoAnulacion: dia.motivoAnulacion ?? null,
+        generaTurno: turnoAnulado ? false : dia.generaTurno,
+        rotacionTurno: turnoAnulado ? null : dia.rotacionTurno,
+        grupoTurno: turnoAnulado ? null : dia.grupoTurno,
+        nombreGrupo: turnoAnulado ? null : dia.nombreGrupo,
+        integrantesGrupo: turnoAnulado ? [] : dia.integrantesGrupo,
+        asignaciones: [],
+      };
+    }).sort((a, b) => this.fechaISO(a.fecha).localeCompare(this.fechaISO(b.fecha)));
+  }
+
+  private async cargarSemana(fecha: string, abrirRectificacion = false): Promise<void> {
     this.cargando = true;
     try {
       // Primero buscar el documento ya guardado.
       // Solo se prepara una nueva semana cuando la API informa que no existe.
-      const guardada = await this.consultarGuardada(fecha);
+      const oficial = await this.consultarGuardada(fecha);
+      let guardada = oficial;
+      let pendiente: PlanillaServicioDetalle | null = null;
+      let avisoRectificacion = '';
+      let configuracion: DiaServicioPorHorario[] = [];
+      const vigente = oficial?.planilla.estado === 'CONFIRMADA' &&
+        oficial.planilla.vigente ? oficial : null;
+
+      if (vigente && this.puedeOficializar) {
+        try {
+          pendiente = await this.consultarRectificacionGuardada(fecha);
+          if (pendiente) this.validarVinculoRectificacion(pendiente, vigente.planilla);
+        } catch (error: any) {
+          pendiente = null;
+          avisoRectificacion = this.errorApi(error, 'No se pudo consultar la rectificación pendiente.');
+        }
+      }
+
+      const abrirBorradorRectificacion = !!(abrirRectificacion && vigente && pendiente);
+      if (abrirBorradorRectificacion) {
+        guardada = pendiente;
+      }
+      if (abrirRectificacion && !abrirBorradorRectificacion) {
+        avisoRectificacion = avisoRectificacion ||
+          'No hay una rectificación pendiente para abrir. Se muestra la planilla disponible.';
+      }
+
       let semana: ServicioSemana;
       let dias: DiaServicioPorHorario[];
       let contextoNoDisponible = false;
@@ -275,31 +549,25 @@ export class AbmServiciosDtiComponent implements OnInit {
 
           this.validarSieteDias(semana.dias, fecha);
 
-          dias = semana.dias.map(dia => {
-            const turnoAnulado = dia.turnoAnulado === true;
-            const tipoDia = turnoAnulado ? 'LABORABLE' : dia.tipoDia;
-            const modalidad: ModalidadHorario = tipoDia === 'TURNO' ? 'TURNO' :
-              tipoDia === 'INHABIL' ? 'INHABIL' : 'LABORABLE';
-            return {
-              ...dia,
-              tipoDia,
-              tipoDiaOriginal: tipoDia,
-              modalidadManana: modalidad,
-              modalidadTarde: modalidad,
-              modalidadMananaOriginal: modalidad,
-              modalidadTardeOriginal: modalidad,
-              turnoAnulado,
-              motivoAnulacion: dia.motivoAnulacion ?? null,
-              generaTurno: turnoAnulado ? false : dia.generaTurno,
-              rotacionTurno: turnoAnulado ? null : dia.rotacionTurno,
-              grupoTurno: turnoAnulado ? null : dia.grupoTurno,
-              nombreGrupo: turnoAnulado ? null : dia.nombreGrupo,
-              integrantesGrupo: turnoAnulado ? [] : dia.integrantesGrupo,
-              asignaciones: [],
-            };
-          }).sort((a, b) => this.fechaISO(a.fecha).localeCompare(this.fechaISO(b.fecha)));
+          configuracion = this.prepararDiasActuales(semana);
+          dias = configuracion.map(d => ({ ...d, asignaciones: [] }));
 
-          if (guardada) {
+          if (guardada && abrirBorradorRectificacion) {
+            // No incorporar automáticamente modificaciones del calendario,
+            // grupos ni datos institucionales a los días históricos.
+            dias = this.diasHistoricos(guardada).map(d => {
+              const actual = configuracion.find(a => this.fechaISO(a.fecha) === d.fecha)!;
+              return {
+                ...d,
+                integrantesGrupo: [...actual.integrantesGrupo],
+                personalConLicencia: [...actual.personalConLicencia],
+                personalDisponible: [...actual.personalDisponible],
+                advertencias: [...actual.advertencias],
+              };
+            });
+          }
+
+          if (guardada && !abrirBorradorRectificacion) {
             cambiosContexto = this.incorporarBorrador(dias, guardada);
           }
         } catch (error: any) {
@@ -317,6 +585,12 @@ export class AbmServiciosDtiComponent implements OnInit {
       this.semana = semana;
       this.dias = dias;
       this.planilla = guardada?.planilla ?? null;
+      this.planillaVigente = vigente?.planilla ?? null;
+      this.rectificacionPendiente = pendiente?.planilla ?? null;
+      this.origenRectificacion = abrirBorradorRectificacion ? vigente : null;
+      this.motivoRectificacion = guardada?.planilla.motivoRectificacion ?? '';
+      this.avisoRectificacion = avisoRectificacion;
+      this.diasConfiguracionActual = configuracion;
       this.observacionesPlanilla = guardada?.planilla.observaciones ?? '';
       this.advertenciasServidor = guardada?.advertencias || [];
       this.cambiosContexto = cambiosContexto;
@@ -501,8 +775,78 @@ export class AbmServiciosDtiComponent implements OnInit {
     });
   }
 
+  private huellaDia(dia: DiaServicioPorHorario | DiaServicio): string {
+    const solicitud = this.diaSolicitud(dia);
+    return JSON.stringify({
+      ...solicitud,
+      asignaciones: [...solicitud.asignaciones].sort((a, b) =>
+        JSON.stringify(a).localeCompare(JSON.stringify(b))),
+    });
+  }
+
+  diaSinCambiosOficiales(dia: DiaServicioPorHorario): boolean {
+    if (!this.esRectificacion || !this.origenRectificacion) return false;
+    const original = this.origenRectificacion.dias.find(d =>
+      this.fechaISO(d.fecha) === this.fechaISO(dia.fecha));
+    return !!original && this.huellaDia(dia) === this.huellaDia(original);
+  }
+
+  requiereActualizarDia(dia: DiaServicioPorHorario): boolean {
+    if (!this.esRectificacion || this.contextoNoDisponible) return false;
+    const actual = this.diasConfiguracionActual.find(d =>
+      this.fechaISO(d.fecha) === this.fechaISO(dia.fecha));
+    if (!actual) return true;
+    if ((dia.calendarioInhabil ?? null) !== (actual.calendarioInhabil ?? null) ||
+        (dia.rotacionTurno ?? null) !== (actual.rotacionTurno ?? null) ||
+        (dia.grupoTurno ?? null) !== (actual.grupoTurno ?? null) ||
+        dia.turnoAnulado !== actual.turnoAnulado) return true;
+    return !this.opcionesModalidad(actual, 'MANANA').includes(dia.modalidadManana) ||
+      !this.opcionesModalidad(actual, 'TARDE').includes(dia.modalidadTarde) ||
+      (this.tieneGrupoVigente(actual) && !this.tieneHorarioTurno(dia));
+  }
+
+  puedeEditarDia(dia: DiaServicioPorHorario | null): boolean {
+    return !!dia && this.puedeEditar && !this.requiereActualizarDia(dia);
+  }
+
+  async actualizarContextoDia(dia: DiaServicioPorHorario): Promise<void> {
+    if (!this.puedeEditar || !this.esRectificacion || !this.requiereActualizarDia(dia)) return;
+    const actual = this.diasConfiguracionActual.find(d =>
+      this.fechaISO(d.fecha) === this.fechaISO(dia.fecha));
+    if (!actual) return;
+    const confirmacion = await Swal.fire({
+      title: '¿Actualizar configuración de este día?',
+      text: 'Se aplicará la configuración vigente a ' + this.fechaTexto(dia.fecha) +
+        '. Las asignaciones se conservarán para que pueda revisarlas y corregirlas. Los demás días no cambiarán.',
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonText: 'Actualizar día',
+      cancelButtonText: 'Cancelar',
+    });
+    if (!confirmacion.isConfirmed || !this.puedeEditar || !this.dias.includes(dia)) return;
+
+    const nuevo: DiaServicioPorHorario = { ...actual,
+      asignaciones: dia.asignaciones.map(a => ({ ...a })) };
+    if (this.opcionesModalidad(actual, 'MANANA').includes(dia.modalidadManana) &&
+        this.opcionesModalidad(actual, 'TARDE').includes(dia.modalidadTarde) &&
+        (!this.tieneGrupoVigente(actual) || this.tieneHorarioTurno(dia))) {
+      nuevo.modalidadManana = dia.modalidadManana;
+      nuevo.modalidadTarde = dia.modalidadTarde;
+    }
+    nuevo.tipoDia = this.tieneHorarioTurno(nuevo) ? 'TURNO' :
+      (nuevo.modalidadManana === 'LABORABLE' || nuevo.modalidadTarde === 'LABORABLE')
+        ? 'LABORABLE' : 'INHABIL';
+
+    this.dias = this.dias.map(d => d === dia ? nuevo : d);
+    if (this.diaSeleccionado === dia) this.diaSeleccionado = nuevo;
+    this.cambiosContexto = [...new Set([...this.cambiosContexto,
+      this.fechaTexto(dia.fecha) + ': se actualizó expresamente la configuración de este día.'])];
+    this.reiniciarAsignacionMultiple();
+    this.limpiarFormulario();
+  }
+
   private problemasAsignacion(dia: DiaServicioPorHorario, item: AsignacionServicio): string[] {
-    if (this.soloLectura) return [];
+    if (this.soloLectura || this.diaSinCambiosOficiales(dia)) return [];
     const problemas: string[] = [];
     if (!dia.personalDisponible.includes(item.personal) ||
         dia.personalConLicencia.includes(item.personal)) {
@@ -550,6 +894,11 @@ export class AbmServiciosDtiComponent implements OnInit {
     if (this.soloLectura) return [];
     const problemas: string[] = [];
     for (const dia of this.dias) {
+      if (this.diaSinCambiosOficiales(dia)) continue;
+      if (this.requiereActualizarDia(dia)) {
+        problemas.push(this.fechaTexto(dia.fecha) + ': actualice la configuración del día editado.');
+        continue;
+      }
       if (this.tieneHorarioTurno(dia) && !this.tieneGrupoVigente(dia))
         problemas.push(this.fechaTexto(dia.fecha) + ': falta una rotación vigente.');
       for (const a of dia.asignaciones) {
@@ -558,6 +907,348 @@ export class AbmServiciosDtiComponent implements OnInit {
       }
     }
     return [...new Set(problemas)];
+  }
+
+  // ======================================================
+  // COPIAR SEMANA ANTERIOR
+  // Solo previsualiza e incorpora al editor local.
+  // GuardarBorrador sigue siendo la unica operacion que persiste.
+  // ======================================================
+
+  get puedeCopiarSemana(): boolean {
+    return this.puedeEditar && this.dias.length === 7 && !this.esRectificacion &&
+      (!this.planilla || (this.planilla.estado === 'BORRADOR' &&
+        this.planilla.version === 1 && this.planilla.planillaAnterior == null)) &&
+      ['DEVELOPER', 'MANAGER', 'ADMINISTRADOR'].includes(this.rol);
+  }
+
+  async copiarSemanaAnterior(): Promise<void> {
+    if (!this.puedeCopiarSemana) return;
+
+    const solicitud: CopiarSemanaServicio = this.armarSolicitud();
+    const fotoEditor = JSON.stringify(solicitud);
+    this.faseCopiaSemana = 'PREVISUALIZANDO';
+
+    try {
+      const respuesta = this.resultadoApi(
+        await firstValueFrom(this.wsdl.previsualizarCopiaSemana(solicitud))
+      );
+
+      if (respuesta?.code !== '200') {
+        throw new Error(respuesta?.message || 'No fue posible preparar la copia semanal.');
+      }
+
+      const datos = respuesta.dato as ResultadoCopiaSemanaServicio;
+      this.validarRespuestaCopiaSemana(datos, solicitud);
+
+      this.faseCopiaSemana = 'REVISION';
+
+      if (!(await this.revisarCopiaSemana(datos))) return;
+
+      // No incorporar a otra semana ni sobre un editor modificado
+      // durante la consulta y revisión.
+      if (JSON.stringify(this.armarSolicitud()) !== fotoEditor ||
+          this.soloLectura || this.esRectificacion || this.requiereRecargar) {
+        throw new Error('Cambió el contenido de la semana. Vuelva a previsualizar la copia.');
+      }
+
+      // Preparar todas las incorporaciones antes de modificar el editor.
+      // No se elimina ni reemplaza ninguna asignación existente.
+      const pendientes = datos.copiables.map(propuesta => {
+        const dia = this.dias.find(d =>
+          this.fechaISO(d.fecha) === this.fechaISO(propuesta.fechaDestino))!;
+        const asignacion = this.asignacionRecibida(propuesta.detalle);
+        const problemas = this.problemasAsignacion(dia, asignacion);
+        if (problemas.length) {
+          throw new Error('Revise la configuración actual de ' + this.fechaTexto(dia.fecha) +
+            '. ' + problemas.join(' ') + ' Consulte nuevamente la semana si cambió la disponibilidad.');
+        }
+        return { dia, asignacion };
+      });
+
+      for (const pendiente of pendientes) {
+        pendiente.dia.asignaciones.push(pendiente.asignacion);
+      }
+
+      // Mantener la huella guardada y el ROWVERSION sin cambios.
+      // La pantalla detectará que hay nuevas asignaciones sin guardar.
+      this.advertenciasServidor = datos.advertencias;
+
+      await Swal.fire({
+        title: 'Servicios copiados',
+        text: 'Se incorporaron ' + pendientes.length + ' asignaciones habituales y se conservaron las existentes. ' +
+          'Revise la semana y presione Guardar borrador para almacenar los cambios.',
+        icon: datos.advertencias.length ? 'warning' : 'success',
+      });
+    } catch (error: any) {
+      // La previsualización es de solo lectura. Un fallo no implica
+      // un guardado incierto ni la pérdida de las asignaciones locales.
+      this.faseCopiaSemana = 'REVISION';
+      await Swal.fire({
+        title: error?.status === 404 ? 'Sin planilla anterior confirmada' : 'No se pudo copiar la semana',
+        text: this.errorApi(error, 'No fue posible preparar la copia semanal.') +
+          ' La edición actual no se reemplazó.',
+        icon: 'warning',
+      });
+    } finally {
+      this.faseCopiaSemana = null;
+    }
+  }
+
+  private validarRespuestaCopiaSemana(
+    datos: ResultadoCopiaSemanaServicio, solicitud: CopiarSemanaServicio
+  ): void {
+    const fechaDesde = solicitud.fechaDesde;
+    const error = 'La previsualización recibida no corresponde al borrador solicitado.';
+    if (!datos || !datos.origen ||
+        datos.origen.estado !== 'CONFIRMADA' || datos.origen.vigente !== true ||
+        datos.origen.activo !== true ||
+        this.fechaISO(datos.origen.fechaDesde) !== this.sumarDias(fechaDesde, -7) ||
+        this.fechaISO(datos.origen.fechaHasta) !== this.sumarDias(fechaDesde, -1) ||
+        this.fechaISO(datos.fechaDesde) !== fechaDesde ||
+        this.fechaISO(datos.fechaHasta) !== this.sumarDias(fechaDesde, 6) ||
+        datos.idPlanillaServicio !== solicitud.idPlanillaServicio ||
+        datos.controlVersion !== solicitud.controlVersion ||
+        datos.totalExistentes !== solicitud.dias.reduce((n, d) => n + d.asignaciones.length, 0) ||
+        !Array.isArray(datos.copiables) || !Array.isArray(datos.omitidas) ||
+        !Array.isArray(datos.advertencias) ||
+        datos.advertencias.some(a => typeof a !== 'string') ||
+        datos.totalCopiables !== datos.copiables.length ||
+        datos.totalOmitidas !== datos.omitidas.length ||
+        datos.totalOrigen !== datos.totalCopiables + datos.totalOmitidas) {
+      throw new Error(error);
+    }
+
+    const claves = new Set<string>();
+    for (const propuesta of datos.copiables) {
+      if (!propuesta || !propuesta.detalle) throw new Error(error);
+      const fecha = this.fechaISO(propuesta.fechaDestino);
+      const dia = solicitud.dias.find(d => d.fecha === fecha);
+      const a = propuesta.detalle;
+      const turno = a.turno;
+      if (!dia || this.sumarDias(this.fechaISO(propuesta.fechaOrigen), 7) !== fecha ||
+          a.tipoServicio !== 'HABITUAL' || (turno !== 'MANANA' && turno !== 'TARDE') ||
+          !Number.isInteger(a.personal) || a.personal <= 0 ||
+          a.idDetalleServicio !== 0 || a.diaServicio !== 0 ||
+          a.esReemplazo || a.personalReemplazado != null || a.finalizaDiaSiguiente ||
+          !a.horaDesde || !a.horaHasta || a.activo !== true ||
+          (turno === 'MANANA' ? dia.modalidadManana : dia.modalidadTarde) !== 'LABORABLE' ||
+          dia.asignaciones.some(d => d.personal === a.personal && d.turno === a.turno)) {
+        throw new Error(error);
+      }
+      const clave = fecha + '|' + a.personal + '|' + turno;
+      if (claves.has(clave)) throw new Error('La previsualización contiene asignaciones repetidas.');
+      claves.add(clave);
+    }
+
+    for (const omision of datos.omitidas) {
+      if (!omision || typeof omision.motivo !== 'string' ||
+          !solicitud.dias.some(d => d.fecha === this.fechaISO(omision.fechaDestino)) ||
+          this.sumarDias(this.fechaISO(omision.fechaOrigen), 7) !== this.fechaISO(omision.fechaDestino)) {
+        throw new Error(error);
+      }
+    }
+  }
+
+  private async revisarCopiaSemana(datos: ResultadoCopiaSemanaServicio): Promise<boolean> {
+    // Todos los nombres, motivos y avisos de la API se escriben
+    // como texto; no se concatenan como HTML activo.
+    const contenido = document.createElement('div');
+    contenido.className = 'text-start';
+
+    const origen = document.createElement('p');
+    origen.textContent = 'Origen: ' + this.fechaTexto(datos.origen.fechaDesde) +
+      ' al ' + this.fechaTexto(datos.origen.fechaHasta) +
+      ' · Versión confirmada N.º ' + datos.origen.version + '.';
+    contenido.appendChild(origen);
+
+    const resumen = document.createElement('p');
+    resumen.className = 'fw-semibold';
+    resumen.textContent = 'A incorporar: ' + datos.totalCopiables +
+      ' · Conservadas en destino: ' + datos.totalExistentes +
+      ' · Omitidas: ' + datos.totalOmitidas + '.';
+    contenido.appendChild(resumen);
+
+    const desplazable = document.createElement('div');
+    desplazable.style.maxHeight = '350px';
+    desplazable.style.overflowY = 'auto';
+
+    const agregarLista = (titulo: string, items: string[], color: string): void => {
+      if (!items.length) return;
+      const etiqueta = document.createElement('strong');
+      etiqueta.className = color;
+      etiqueta.textContent = titulo + ' (' + items.length + ')';
+      desplazable.appendChild(etiqueta);
+      const lista = document.createElement('ul');
+      lista.className = 'small mt-2 mb-3 ps-4';
+      for (const texto of items) {
+        const li = document.createElement('li');
+        li.className = 'mb-1';
+        li.textContent = texto;
+        lista.appendChild(li);
+      }
+      desplazable.appendChild(lista);
+    };
+
+    agregarLista('Servicios habituales compatibles', datos.copiables.map(p =>
+      this.fechaTexto(p.fechaDestino) + ' · ' +
+      p.detalle.apellidoPersonal + ', ' + p.detalle.nombrePersonal +
+      ' · ' + (p.detalle.turno === 'MANANA' ? 'Mañana' : 'Tarde') +
+      ' · ' + this.normalizarHora(p.detalle.horaDesde) +
+      ' a ' + this.normalizarHora(p.detalle.horaHasta)), 'text-success');
+
+    agregarLista('Servicios que no se copiarán', datos.omitidas.map(o =>
+      this.fechaTexto(o.fechaDestino) + ' · ' + o.apellidoPersonal + ', ' +
+      o.nombrePersonal + (o.turno ? ' · ' + (o.turno === 'MANANA' ? 'Mañana' : 'Tarde') : '') +
+      ' · ' + o.motivo), 'text-danger');
+
+    agregarLista('Advertencias', datos.advertencias, 'text-warning');
+    contenido.appendChild(desplazable);
+
+    const nota = document.createElement('p');
+    nota.className = 'small mt-3 mb-0';
+    nota.textContent = datos.totalCopiables
+      ? 'Solo se incorporarán las asignaciones compatibles al editor. Las anteriores seguirán intactas. Para almacenarlas, guardá el borrador.'
+      : 'No hay asignaciones nuevas compatibles. La semana quedará como está.';
+    contenido.appendChild(nota);
+
+    const resultado = await Swal.fire({
+      title: 'Copiar semana anterior',
+      html: contenido,
+      icon: datos.totalCopiables ? 'question' : 'info',
+      showCancelButton: datos.totalCopiables > 0,
+      confirmButtonText: datos.totalCopiables ? 'Incorporar al borrador' : 'Cerrar',
+      cancelButtonText: 'Cancelar',
+      confirmButtonColor: '#198754',
+      allowOutsideClick: false,
+      focusCancel: datos.totalCopiables > 0,
+      width: 760,
+    });
+
+    return datos.totalCopiables > 0 && resultado.isConfirmed;
+  }
+
+  // ======================================================
+  // EXPORTACION INSTITUCIONAL: PDF / PNG
+  // ======================================================
+
+  get puedeExportarPlanilla(): boolean {
+    const p = this.planilla;
+
+    if (!p || !p.controlVersion || p.idPlanillaServicio <= 0 ||
+        this.ocupado || this.requiereRecargar || this.cambiosPendientes ||
+        !['DEVELOPER', 'MANAGER', 'ADMINISTRADOR'].includes(this.rol)) {
+      return false;
+    }
+
+    if (p.estado === 'CONFIRMADA' && p.vigente && p.fechaConfirmacion)
+      return true;
+
+    if (p.estado === 'RECTIFICADA' && !p.vigente && p.fechaConfirmacion)
+      return this.puedeOficializar;
+
+    if (p.estado === 'BORRADOR' && !p.vigente && !p.fechaConfirmacion)
+      return !this.esRectificacion || this.puedeOficializar;
+
+    return false;
+  }
+
+  async descargarPlanilla(formato: 'pdf' | 'png'): Promise<void> {
+    if (!this.puedeExportarPlanilla || !this.planilla) return;
+
+    const p = this.planilla;
+    this.exportandoPlanilla = formato;
+
+    try {
+      // No enviar la planilla editable. El servidor recupera la versión
+      // exacta almacenada utilizando ID y ROWVERSION.
+      const archivo = await firstValueFrom(this.wsdl.exportarPlanilla(
+        p.idPlanillaServicio, p.controlVersion, formato
+      ));
+
+      if (!(archivo instanceof Blob) || archivo.size === 0)
+        throw new Error('El servidor devolvió un archivo vacío o inválido.');
+
+      const mime = archivo.type.toLowerCase().split(';')[0];
+      let extension: string;
+
+      if (formato === 'pdf' && mime === 'application/pdf') {
+        extension = 'pdf';
+      } else if (formato === 'png' && mime === 'image/png') {
+        extension = 'png';
+      } else if (formato === 'png' && mime === 'application/zip') {
+        extension = 'zip';
+      } else {
+        throw new Error('El servidor no devolvió un archivo del formato solicitado.');
+      }
+
+      // La navegación y la edición permanecen bloqueadas durante la descarga.
+      // Esta comprobación adicional evita asociar una respuesta a otra versión.
+      if (this.planilla?.idPlanillaServicio !== p.idPlanillaServicio ||
+          this.planilla?.controlVersion !== p.controlVersion)
+        throw new Error('Cambió la versión visible. Vuelva a solicitar el archivo.');
+
+      const sufijo = p.estado === 'BORRADOR' ? '_BORRADOR'
+        : p.estado === 'RECTIFICADA' ? '_NO_VIGENTE' : '';
+
+      const nombre = 'Servicios_DTI_' +
+        this.fechaISO(p.fechaDesde).replace(/-/g, '') + '_al_' +
+        this.fechaISO(p.fechaHasta).replace(/-/g, '') +
+        '_v' + p.version + sufijo + '.' + extension;
+
+      this.iniciarDescargaPlanilla(archivo, nombre);
+
+      if (extension === 'zip') {
+        await Swal.fire({
+          title: 'Planilla de varias páginas',
+          text: 'La descarga contiene un ZIP con todas las páginas en PNG, numeradas y listas para compartir.',
+          icon: 'info',
+          confirmButtonText: 'Aceptar',
+        });
+      }
+    } catch (error: any) {
+      let mensaje = this.errorApi(error, 'No fue posible descargar la planilla.');
+
+      // HttpClient recibe también los errores JSON como Blob cuando
+      // se solicita una respuesta binaria.
+      if (error?.error instanceof Blob) {
+        try {
+          const respuesta = JSON.parse(await error.error.text());
+          if (typeof respuesta?.message === 'string' && respuesta.message.trim())
+            mensaje = respuesta.message;
+        } catch { /* Se conserva el mensaje general. */ }
+      }
+
+      if (error?.status === 409) this.requiereRecargar = true;
+
+      await Swal.fire({
+        title: 'No se pudo descargar',
+        text: mensaje,
+        icon: 'warning',
+        confirmButtonText: 'Aceptar',
+      });
+    } finally {
+      this.exportandoPlanilla = null;
+    }
+  }
+
+  private iniciarDescargaPlanilla(archivo: Blob, nombre: string): void {
+    const url = URL.createObjectURL(archivo);
+    const enlace = document.createElement('a');
+
+    try {
+      enlace.href = url;
+      enlace.download = nombre;
+      enlace.style.display = 'none';
+      document.body.appendChild(enlace);
+      enlace.click();
+    } finally {
+      enlace.remove();
+
+      // No revocar inmediatamente: permitir que el navegador
+      // inicie la descarga, incluso en navegadores móviles.
+      setTimeout(() => URL.revokeObjectURL(url), 15000);
+    }
   }
 
   async guardarBorrador(): Promise<void> {
@@ -576,12 +1267,17 @@ export class AbmServiciosDtiComponent implements OnInit {
     }
 
     const solicitud = this.armarSolicitud();
+    const rectificando = this.esRectificacion;
+    const motivo = this.motivoRectificacion.trim();
+    const origen = this.origenRectificacion?.planilla;
     this.guardando = true;
     try {
       if (this.planilla && !this.cambiosPendientes && !this.cambiosContexto.length) {
         const actualizar = await Swal.fire({
           title: '¿Actualizar borrador?',
-          text: 'Se volverán a validar las asignaciones y se actualizarán los datos institucionales vigentes. La planilla seguirá en borrador.',
+          text: rectificando
+            ? 'Se validarán los días modificados. Los días iguales a la versión oficial conservarán sus datos históricos.'
+            : 'Se volverán a validar las asignaciones y se actualizarán los datos institucionales vigentes. La planilla seguirá en borrador.',
           icon: 'question',
           showCancelButton: true,
           confirmButtonText: 'Actualizar borrador',
@@ -603,7 +1299,14 @@ export class AbmServiciosDtiComponent implements OnInit {
       }
 
       const resultado = this.resultadoApi(
-        await firstValueFrom(this.wsdl.guardarBorrador(solicitud))
+        await firstValueFrom(rectificando
+          ? this.wsdl.guardarRectificacion({
+              ...solicitud,
+              idPlanillaServicio: solicitud.idPlanillaServicio!,
+              controlVersion: solicitud.controlVersion!,
+              motivoRectificacion: motivo,
+            } as GuardarRectificacionServicio)
+          : this.wsdl.guardarBorrador(solicitud))
       );
       if (resultado?.code !== '200' && resultado?.code !== '201')
         throw new Error(resultado?.message || 'No fue posible guardar el borrador.');
@@ -611,6 +1314,15 @@ export class AbmServiciosDtiComponent implements OnInit {
       // No reutilizar el ROWVERSION anterior si la respuesta es incompleta.
       this.validarPlanillaRecibida(resultado.dato, solicitud.fechaDesde);
       const guardada = resultado.dato as PlanillaServicioDetalle;
+      if (rectificando) {
+        this.validarVinculoRectificacion(guardada, origen!);
+        if (guardada.planilla.version !== this.planilla?.version ||
+            guardada.planilla.controlVersion === solicitud.controlVersion ||
+            guardada.planilla.motivoRectificacion?.trim() !== motivo)
+          throw new Error('No se pudo comprobar el guardado de la rectificación.');
+      } else if (guardada.planilla.version !== 1 || guardada.planilla.planillaAnterior != null) {
+        throw new Error('La respuesta no corresponde a un borrador inicial.');
+      }
       if (guardada.planilla.estado !== 'BORRADOR' ||
           (solicitud.idPlanillaServicio != null &&
            guardada.planilla.idPlanillaServicio !== solicitud.idPlanillaServicio)) {
@@ -633,6 +1345,10 @@ export class AbmServiciosDtiComponent implements OnInit {
         };
       });
       this.planilla = guardada.planilla;
+      if (rectificando) {
+        this.rectificacionPendiente = guardada.planilla;
+        this.motivoRectificacion = guardada.planilla.motivoRectificacion ?? '';
+      }
       this.observacionesPlanilla = guardada.planilla.observaciones ?? '';
       this.advertenciasServidor = guardada.advertencias || [];
       this.cambiosContexto = [];
@@ -644,8 +1360,9 @@ export class AbmServiciosDtiComponent implements OnInit {
       this.reiniciarAsignacionMultiple();
 
       await Swal.fire(
-        'Borrador guardado',
-        'La planilla se guardó correctamente.' +
+        rectificando ? 'Rectificación guardada' : 'Borrador guardado',
+        (rectificando ? 'El borrador se guardó. La versión anterior continúa vigente.' :
+          'La planilla se guardó correctamente.') +
           (this.advertenciasServidor.length ? ' Revise las advertencias de validación.' : ''),
         'success'
       );
@@ -675,6 +1392,7 @@ export class AbmServiciosDtiComponent implements OnInit {
     if (!this.puedeConfirmarPlanilla || !this.planilla) return;
 
     const borrador = this.planilla;
+    const rectificando = this.esRectificacion;
     const solicitud: PrevisualizarConfirmacionServicio = {
       idPlanillaServicio: borrador.idPlanillaServicio,
       controlVersion: borrador.controlVersion,
@@ -725,7 +1443,10 @@ export class AbmServiciosDtiComponent implements OnInit {
       this.validarPlanillaRecibida(confirmada, fecha);
       const p = confirmada.planilla;
       if (p.idPlanillaServicio !== borrador.idPlanillaServicio ||
-          p.version !== borrador.version || p.estado !== 'CONFIRMADA' ||
+          p.version !== borrador.version ||
+          p.planillaAnterior !== borrador.planillaAnterior ||
+          p.motivoRectificacion !== borrador.motivoRectificacion ||
+          p.estado !== 'CONFIRMADA' ||
           !p.vigente || !p.activo || !p.fechaConfirmacion ||
           !(Number(p.usuarioConfirma) > 0) ||
           typeof p.controlVersion !== 'string' || !p.controlVersion ||
@@ -742,6 +1463,12 @@ export class AbmServiciosDtiComponent implements OnInit {
       this.semana = semana;
       this.dias = dias;
       this.planilla = p;
+      this.planillaVigente = p;
+      this.rectificacionPendiente = null;
+      this.origenRectificacion = null;
+      this.diasConfiguracionActual = [];
+      this.motivoRectificacion = p.motivoRectificacion ?? '';
+      this.avisoRectificacion = '';
       this.fechaDesde = fecha;
       this.observacionesPlanilla = p.observaciones ?? '';
       this.advertenciasServidor = Array.isArray(confirmada.advertencias)
@@ -758,8 +1485,10 @@ export class AbmServiciosDtiComponent implements OnInit {
 
       this.faseConfirmacion = 'REVISION';
       await Swal.fire({
-        title: 'Planilla confirmada',
-        text: 'La planilla semanal quedó confirmada oficialmente. Para realizar cambios posteriores será necesario rectificarla.',
+        title: rectificando ? 'Rectificación confirmada' : 'Planilla confirmada',
+        text: rectificando
+          ? 'La nueva versión es la planilla oficial vigente. La anterior quedó conservada en el historial.'
+          : 'La planilla semanal quedó confirmada oficialmente. Para realizar cambios posteriores será necesario rectificarla.',
         icon: 'success',
         confirmButtonText: 'Aceptar',
       });
@@ -838,14 +1567,16 @@ export class AbmServiciosDtiComponent implements OnInit {
 
     const nota = document.createElement('p');
     nota.className = 'small mb-0';
-    nota.textContent = 'Al confirmar, la planilla quedará protegida contra modificaciones directas.';
+    nota.textContent = this.esRectificacion
+      ? 'Al confirmar, esta versión reemplazará a la planilla oficial vigente. La versión anterior permanecerá en el historial.'
+      : 'Al confirmar, la planilla quedará protegida contra modificaciones directas.';
     contenido.appendChild(nota);
 
     const opciones = {
-      title: '¿Confirmar planilla semanal?',
+      title: this.esRectificacion ? '¿Confirmar rectificación?' : '¿Confirmar planilla semanal?',
       html: contenido,
       showCancelButton: true,
-      confirmButtonText: 'Confirmar planilla',
+      confirmButtonText: this.esRectificacion ? 'Confirmar rectificación' : 'Confirmar planilla',
       cancelButtonText: 'Cancelar',
       confirmButtonColor: '#0d47a1',
       focusCancel: true,
@@ -914,7 +1645,7 @@ export class AbmServiciosDtiComponent implements OnInit {
 
   cambiarModalidadHorario(turno: Turno, nueva: string): void {
     const dia = this.diaSeleccionado;
-    if (!dia || !this.puedeEditar) return;
+    if (!dia || !this.puedeEditarDia(dia)) return;
     const modalidad = nueva as ModalidadHorario;
     if (!this.opcionesModalidad(dia, turno).includes(modalidad) ||
         this.modalidadHorario(dia, turno) === modalidad) return;
@@ -985,7 +1716,8 @@ export class AbmServiciosDtiComponent implements OnInit {
   // "Todos los habituales" sigue excluyéndolos.
   puedeAsignarMultiple(dia: DiaServicioPorHorario): boolean {
     const modalidad = this.modalidadHorario(dia, this.turnoMultiple);
-    return modalidad === 'LABORABLE' || modalidad === 'INHABIL';
+    return !this.requiereActualizarDia(dia) &&
+      (modalidad === 'LABORABLE' || modalidad === 'INHABIL');
   }
 
   cambiarTurnoMultiple(turno: Turno): void {
@@ -1078,13 +1810,13 @@ export class AbmServiciosDtiComponent implements OnInit {
   }
 
   cambiarPersonal(idPersonal: number | null): void {
-    if (!this.puedeEditar) return;
+    if (!this.puedeEditarDia(this.diaSeleccionado)) return;
     this.personalSeleccionado = idPersonal;
     this.personalReemplazado = null;
   }
 
   cambiarTurno(turno: TurnoEdicion): void {
-    if (!this.puedeEditar) return;
+    if (!this.puedeEditarDia(this.diaSeleccionado)) return;
     this.turnoSeleccionado =
       turno === 'ESPECIAL' || this.puedeAsignarHorario(this.diaSeleccionado, turno)
         ? turno : 'ESPECIAL';
@@ -1112,7 +1844,7 @@ export class AbmServiciosDtiComponent implements OnInit {
   }
 
   textoHorario(dia: DiaServicioPorHorario, turno: Turno): string {
-    if (this.soloLectura) {
+    if (this.soloLectura || this.diaSinCambiosOficiales(dia) || this.requiereActualizarDia(dia)) {
       const horas = [...new Set(dia.asignaciones
         .filter(a => a.turno === turno)
         .map(a => this.textoHorarioAsignado(a)))];
@@ -1262,7 +1994,7 @@ export class AbmServiciosDtiComponent implements OnInit {
   async editarHorarioEspecial(item: AsignacionServicio): Promise<void> {
     const dia = this.diaSeleccionado;
     if (!dia || item.tipoServicio !== 'ESPECIAL' ||
-        !this.puedeEditar || !dia.asignaciones.includes(item)) return;
+        !this.puedeEditarDia(dia) || !dia.asignaciones.includes(item)) return;
 
     const confirmacion = await Swal.fire({
       title: 'Editar horario del servicio',
@@ -1334,7 +2066,7 @@ export class AbmServiciosDtiComponent implements OnInit {
     });
 
     if (!confirmacion.isConfirmed || !confirmacion.value ||
-        this.diaSeleccionado !== dia || !this.puedeEditar || !dia.asignaciones.includes(item)) return;
+        this.diaSeleccionado !== dia || !this.puedeEditarDia(dia) || !dia.asignaciones.includes(item)) return;
 
     const nuevoHorario = confirmacion.value as {
       horaDesde: string | null;
@@ -1354,7 +2086,7 @@ export class AbmServiciosDtiComponent implements OnInit {
   // ======================================================
   agregarAsignacion(): void {
     const dia = this.diaSeleccionado;
-    if (!dia || !this.puedeEditar) return;
+    if (!dia || !this.puedeEditarDia(dia)) return;
 
     const personal = this.personalDisponible.find(p => p.idPersonal === this.personalSeleccionado);
     if (!personal) {
@@ -1465,7 +2197,7 @@ export class AbmServiciosDtiComponent implements OnInit {
 
   cambiarHorario(item: AsignacionServicio): void {
     const dia = this.diaSeleccionado;
-    if (!dia || !this.puedeEditar || !dia.asignaciones.includes(item) ||
+    if (!dia || !this.puedeEditarDia(dia) || !dia.asignaciones.includes(item) ||
         item.tipoServicio === 'ESPECIAL' || !item.turno) return;
     const nuevoTurno: Turno = item.turno === 'MANANA' ? 'TARDE' : 'MANANA';
     const horario = this.obtenerHorario(dia, nuevoTurno);
@@ -1503,7 +2235,7 @@ export class AbmServiciosDtiComponent implements OnInit {
 
   async quitarAsignacion(item: AsignacionServicio): Promise<void> {
     const dia = this.diaSeleccionado;
-    if (!dia || !this.puedeEditar || !dia.asignaciones.includes(item)) return;
+    if (!dia || !this.puedeEditarDia(dia) || !dia.asignaciones.includes(item)) return;
     const confirmacion = await Swal.fire({
       title: '¿Quitar asignación?',
       text: item.apellidoPersonal + ', ' + item.nombrePersonal,
@@ -1513,7 +2245,7 @@ export class AbmServiciosDtiComponent implements OnInit {
       cancelButtonText: 'Cancelar',
       confirmButtonColor: '#dc3545',
     });
-    if (!confirmacion.isConfirmed || !this.puedeEditar ||
+    if (!confirmacion.isConfirmed || !this.puedeEditarDia(dia) ||
         this.diaSeleccionado !== dia || !dia.asignaciones.includes(item)) return;
     // Quitar exclusivamente la asignación elegida, no las demás del día.
     dia.asignaciones = dia.asignaciones.filter(a => a !== item);
@@ -1555,7 +2287,7 @@ export class AbmServiciosDtiComponent implements OnInit {
   }
 
   get diasLaborablesMultiple(): DiaServicioPorHorario[] {
-    return this.dias.filter(dia => this.esDiaLaborable(dia));
+    return this.dias.filter(dia => this.esDiaLaborable(dia) && this.puedeAsignarMultiple(dia));
   }
 
   get diasDisponiblesMultiple(): DiaServicioPorHorario[] {
@@ -1780,12 +2512,14 @@ export class AbmServiciosDtiComponent implements OnInit {
   // ======================================================
   get cambiosPendientes(): boolean {
     return !!this.semana && !this.soloLectura &&
-      this.huellaSolicitud(this.armarSolicitud()) !== this.huellaGuardada;
+      (this.huellaSolicitud(this.armarSolicitud()) !== this.huellaGuardada ||
+        (this.esRectificacion &&
+          this.motivoRectificacion.trim() !== (this.planilla?.motivoRectificacion ?? '').trim()));
   }
 
   @HostListener('window:beforeunload', ['$event'])
   antesDeSalir(event: BeforeUnloadEvent): void {
-    if (this.cambiosPendientes || this.guardando || this.faseConfirmacion !== null) {
+    if (this.cambiosPendientes || this.guardando || this.gestionRectificacion || this.faseConfirmacion !== null) {
       event.preventDefault();
       event.returnValue = '';
     }
