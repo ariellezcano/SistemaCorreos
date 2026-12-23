@@ -1,20 +1,18 @@
 export class RotacionTurno {
-
   idRotacionTurno: number = 0;
   grupoTurno: number = 0;
 
   fechaDesde: string = '';
   fechaHasta: string = '';
-
   tipoRotacion: string = '';
   observaciones?: string | null = null;
 
   fechaCreacion: string = '';
   activo: boolean = true;
 
-  // ============================================
-  // ADMINISTRACIÓN DE ROTACIONES
-  // ============================================
+  // =====================================================
+  // ADMINISTRACION DE ROTACIONES
+  // =====================================================
 
   anulada?: boolean = false;
 
@@ -26,9 +24,21 @@ export class RotacionTurno {
 
   usuarioAnulacion?: number | null = null;
 
-  // ============================================
+  // =====================================================
+  // ADELANTAMIENTO
+  // =====================================================
+
+  rotacionOrigen?: number | null = null;
+
+  rotacionAdelantada?: number | null = null;
+
+  fechaDesdeAdelantada?: string | null = null;
+
+  fechaHastaAdelantada?: string | null = null;
+
+  // =====================================================
   // DATOS COMPLEMENTARIOS
-  // ============================================
+  // =====================================================
 
   nombreGrupo: string = '';
 

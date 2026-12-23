@@ -1,10 +1,10 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, HostListener, OnInit } from '@angular/core';
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import Swal from 'sweetalert2';
+import { Utils } from 'src/app/utils/utils';
 
 import { ServicioDTIService } from 'src/app/services/componentes/servicio-dti.service';
-
 import {
   ServicioSemana,
   DiaServicioEdicion,
@@ -13,21 +13,35 @@ import {
   HorarioSemanaServicio,
 } from 'src/app/modelos/componentes/servicioSemana';
 
-type Turno = 'MANANA' | 'TARDE';
+import {
+  PlanillaServicio,
+  PlanillaServicioDetalle,
+  DiaServicio,
+  DetalleServicio,
+  GuardarBorradorServicio,
+  GuardarDiaServicio,
+  GuardarDetalleServicio,
+  PrevisualizarConfirmacionServicio,
+  ConfirmarPlanillaServicio,
+  ResultadoConfirmacionServicio,
+} from 'src/app/modelos/componentes/planillaServicio';
 
+type Turno = 'MANANA' | 'TARDE';
 type TurnoEdicion = Turno | 'ESPECIAL';
+type ModalidadHorario = 'LABORABLE' | 'TURNO' | 'INHABIL';
+
+type DiaServicioPorHorario = DiaServicioEdicion & {
+  modalidadManana: ModalidadHorario;
+  modalidadTarde: ModalidadHorario;
+  modalidadMananaOriginal: ModalidadHorario;
+  modalidadTardeOriginal: ModalidadHorario;
+};
 
 interface ResumenMultiple {
   total: number;
-  pendientes: {
-    dia: DiaServicioEdicion;
-    asignacion: AsignacionServicio;
-  }[];
-  omitidos: {
-    fecha: string;
-    personal: string;
-    motivo: string;
-  }[];
+  pendientes: { dia: DiaServicioPorHorario; asignacion: AsignacionServicio }[];
+  omitidos: { fecha: string; personal: string; motivo: string }[];
+  avisos: { fecha: string; personal: string; motivo: string }[];
 }
 
 @Component({
@@ -37,761 +51,1523 @@ interface ResumenMultiple {
 })
 export class AbmServiciosDtiComponent implements OnInit {
   cargando = false;
-
   semana: ServicioSemana | null = null;
-
-  dias: DiaServicioEdicion[] = [];
-
-  diaSeleccionado: DiaServicioEdicion | null = null;
-
+  dias: DiaServicioPorHorario[] = [];
+  diaSeleccionado: DiaServicioPorHorario | null = null;
   fechaDesde = '';
 
-  // ======================================================
+  // PERSISTENCIA DE PLANILLA
+  guardando = false;
+  rol = '';
+  faseConfirmacion: 'VALIDANDO' | 'REVISION' | 'CONFIRMANDO' | null = null;
+  planilla: PlanillaServicio | null = null;
+  observacionesPlanilla = '';
+  advertenciasServidor: string[] = [];
+  cambiosContexto: string[] = [];
+  contextoNoDisponible = false;
+  avisoContexto = '';
+  requiereRecargar = false;
+  private huellaGuardada = '';
+
   // ASIGNACION INDIVIDUAL
-  // ======================================================
-
   personalSeleccionado: number | null = null;
-
   turnoSeleccionado: TurnoEdicion = 'MANANA';
-
   descripcionServicio = '';
-
   horaDesdeEspecial = '';
-
   horaHastaEspecial = '';
-
+  finalizaDiaSiguienteEspecial = false;
   personalReemplazado: number | null = null;
-
   observaciones = '';
 
-  // ======================================================
   // ASIGNACION MULTIPLE
-  // ======================================================
-
   mostrarAsignacionMultiple = false;
-
   aplicandoMultiple = false;
-
   personalMultiple: number[] = [];
-
   diasMultiple: string[] = [];
-
   turnoMultiple: Turno = 'MANANA';
-
   observacionesMultiple = '';
 
   constructor(
     private wsdl: ServicioDTIService,
-    private router: Router,
+    private router: Router
   ) {}
 
   ngOnInit(): void {
+    // Mismo origen del rol que utiliza Rotación de turnos.
+    try {
+      const personal = JSON.parse(Utils.getSession('personal') || '{}');
+      this.rol = String(personal.rol || '').trim().toUpperCase();
+    } catch {
+      this.rol = '';
+    }
     this.fechaDesde = this.obtenerLunesActual();
-
     this.consultarSemana();
   }
 
   // ======================================================
-  // CONSULTA Y NAVEGACION SEMANAL
+  // CONSULTA, RECUPERACION Y GUARDADO DE PLANILLAS
   // ======================================================
 
+  get ocupado(): boolean {
+    return this.cargando || this.guardando || this.aplicandoMultiple ||
+      this.faseConfirmacion !== null;
+  }
+
+  get soloLectura(): boolean {
+    return this.contextoNoDisponible ||
+      (!!this.planilla && this.planilla.estado !== 'BORRADOR');
+  }
+
+  get puedeEditar(): boolean {
+    return !!this.semana && !this.soloLectura && !this.ocupado &&
+      !this.requiereRecargar;
+  }
+
+  get puedeGuardarBorrador(): boolean {
+    // Permitir actualizar un borrador sin cambios manuales: la API
+    // vuelve a tomar nombres, jerarquías y demás datos vigentes.
+    return this.puedeEditar && this.dias.length === 7;
+  }
+
+  get puedeOficializar(): boolean {
+    return this.rol === 'DEVELOPER' || this.rol === 'MANAGER';
+  }
+
+  get motivoNoConfirmar(): string {
+    if (!this.puedeOficializar) return 'No tiene permisos para confirmar.';
+    if (!this.planilla) return 'Primero guarde el borrador de la semana.';
+    if (this.planilla.estado !== 'BORRADOR') return 'La planilla no es un borrador.';
+    if (this.planilla.version !== 1 || this.planilla.planillaAnterior != null)
+      return 'La planilla requiere una operación de rectificación.';
+    if (this.requiereRecargar) return 'Consulte nuevamente la semana para verificar su estado.';
+    if (this.contextoNoDisponible) return 'Consulte la configuración vigente antes de confirmar.';
+    if (this.ocupado) return 'Hay una operación en curso.';
+    if (this.cambiosPendientes || this.cambiosContexto.length)
+      return 'Guarde o actualice el borrador antes de confirmar.';
+    if (this.dias.length !== 7 || !this.planilla.controlVersion)
+      return 'La planilla no está completa. Consulte nuevamente la semana.';
+    if (this.totalAsignaciones === 0) return 'Asigne al menos un servicio y guarde el borrador.';
+    return '';
+  }
+
+  get puedeConfirmarPlanilla(): boolean {
+    return !this.motivoNoConfirmar;
+  }
+
+  get estadoPlanillaTexto(): string {
+    return this.planilla?.estado || 'SIN GUARDAR';
+  }
+
+  get cantidadPersonalAsignado(): number {
+    const ids = new Set<number>();
+    this.dias.forEach(d => d.asignaciones.forEach(a => ids.add(a.personal)));
+    return ids.size;
+  }
+
+  fechaHoraTexto(fecha: string): string {
+    const texto = this.fechaTexto(fecha);
+    const hora = String(fecha).substring(11, 16);
+    return texto + (hora ? ' ' + hora : '');
+  }
+
   async consultarSemana(): Promise<void> {
-    if (this.cargando || this.aplicandoMultiple) {
+    if (this.ocupado) return;
+    const fecha = this.fechaDesde;
+    if (!fecha || !this.esLunes(fecha)) {
+      Swal.fire('Atención', 'Seleccione un lunes para iniciar la semana.', 'warning');
       return;
     }
-
-    if (!this.fechaDesde || !this.esLunes(this.fechaDesde)) {
-      Swal.fire(
-        'Atención',
-        'Seleccione un lunes para iniciar la semana.',
-        'warning',
-      );
-
-      return;
-    }
-
     if (!(await this.confirmarCambiosPendientes())) {
+      this.restaurarFechaConsulta();
       return;
     }
+    await this.cargarSemana(fecha);
+  }
 
-    await this.cargarSemana(this.fechaDesde);
+  private restaurarFechaConsulta(): void {
+    if (this.semana) this.fechaDesde = this.fechaISO(this.semana.fechaDesde);
+  }
+
+  private resultadoApi(response: any): any {
+    return typeof response === 'string' ? JSON.parse(response) : response;
+  }
+
+  private errorApi(error: any, porDefecto: string): string {
+    let respuesta = error?.error;
+    if (typeof respuesta === 'string') {
+      try { respuesta = JSON.parse(respuesta); } catch { respuesta = null; }
+    }
+    return respuesta?.message || (error instanceof Error ? error.message : '') || porDefecto;
+  }
+
+  private async consultarGuardada(fecha: string): Promise<PlanillaServicioDetalle | null> {
+    try {
+      const resultado = this.resultadoApi(
+        await firstValueFrom(this.wsdl.obtenerPlanilla(fecha))
+      );
+      if (resultado?.code === '404') return null;
+      if (resultado?.code !== '200' || !resultado.dato)
+        throw new Error(resultado?.message || 'No fue posible consultar la planilla guardada.');
+      this.validarPlanillaRecibida(resultado.dato, fecha);
+      return resultado.dato as PlanillaServicioDetalle;
+    } catch (error: any) {
+      let respuesta = error?.error;
+      if (typeof respuesta === 'string') {
+        try { respuesta = JSON.parse(respuesta); } catch { respuesta = null; }
+      }
+      // Un 404 de IIS o una ruta inexistente no significa que no haya borrador.
+      if (error?.status === 404 && respuesta?.code === '404') return null;
+      throw error;
+    }
+  }
+
+  private validarPlanillaRecibida(datos: PlanillaServicioDetalle, fecha: string): void {
+    const p = datos?.planilla;
+    if (!p || !(p.idPlanillaServicio > 0) ||
+        this.fechaISO(p.fechaDesde) !== this.fechaISO(fecha) ||
+        this.fechaISO(p.fechaHasta) !== this.sumarDias(fecha, 6) ||
+        !['BORRADOR', 'CONFIRMADA', 'RECTIFICADA', 'ANULADA'].includes(p.estado) ||
+        (p.estado === 'BORRADOR' && (typeof p.controlVersion !== 'string' || !p.controlVersion)) ||
+        !Array.isArray(datos.dias) || datos.dias.some(d => !Array.isArray(d?.asignaciones))) {
+      throw new Error('La API devolvió una planilla incompleta. No se reemplazaron los datos actuales.');
+    }
+    this.validarSieteDias(datos.dias, fecha);
+  }
+
+  private validarSieteDias(dias: { fecha: string }[], fecha: string): void {
+    if (!Array.isArray(dias) || dias.length !== 7 ||
+        dias.some(d => !d?.fecha) ||
+        Array.from({ length: 7 }, (_, i) => this.sumarDias(fecha, i))
+          .some(f => dias.filter(d => this.fechaISO(d.fecha) === f).length !== 1)) {
+      throw new Error('La semana recibida no contiene los siete días esperados.');
+    }
   }
 
   private async cargarSemana(fecha: string): Promise<void> {
     this.cargando = true;
-
     try {
-      const response: any = await firstValueFrom(
-        this.wsdl.previsualizar(fecha),
-      );
+      // Primero buscar el documento ya guardado.
+      // Solo se prepara una nueva semana cuando la API informa que no existe.
+      const guardada = await this.consultarGuardada(fecha);
+      let semana: ServicioSemana;
+      let dias: DiaServicioPorHorario[];
+      let contextoNoDisponible = false;
+      let cambiosContexto: string[] = [];
+      let avisoContexto = '';
 
-      const result =
-        typeof response === 'string' ? JSON.parse(response) : response;
-
-      if (result?.code !== '200' || !result.dato) {
-        Swal.fire(
-          'Atención',
-          result?.message || 'No fue posible preparar la semana.',
-          'warning',
-        );
-
-        return;
-      }
-
-      const semana: ServicioSemana = result.dato;
-
-      this.semana = semana;
-
-      this.fechaDesde = this.fechaISO(semana.fechaDesde);
-
-      // ==================================================
-      // PREPARAR DIAS DE LA SEMANA
-      // CONTEMPLAR ROTACIONES ANULADAS
-      // ==================================================
-
-      this.dias = (semana.dias || []).map((dia) => {
-        const turnoAnulado = dia.turnoAnulado === true;
-
-        const tipoDia = turnoAnulado ? 'INHABIL' : dia.tipoDia;
-
-        return {
-          ...dia,
-
-          tipoDia,
-
-          tipoDiaOriginal: tipoDia,
-
-          turnoAnulado,
-
-          motivoAnulacion: dia.motivoAnulacion ?? null,
-
-          generaTurno: turnoAnulado ? false : dia.generaTurno,
-
-          grupoTurno: turnoAnulado ? null : dia.grupoTurno,
-
-          nombreGrupo: turnoAnulado ? null : dia.nombreGrupo,
-
-          integrantesGrupo: turnoAnulado ? [] : dia.integrantesGrupo,
-
-          asignaciones: [],
-        };
-      });
-
-      const hoy = this.fechaLocalActual();
-
-      this.diaSeleccionado =
-        this.dias.find((dia) => this.fechaISO(dia.fecha) === hoy) ||
-        this.dias[0] ||
-        null;
-
-      this.limpiarFormulario();
-
-      this.reiniciarAsignacionMultiple();
-    } catch (error: any) {
-      let respuesta = error?.error;
-
-      if (typeof respuesta === 'string') {
+      if (guardada && guardada.planilla.estado !== 'BORRADOR') {
+        // Las planillas históricas deben conservar sus datos originales,
+        // sin incorporar grupos, horarios o licencias actuales.
+        dias = this.diasHistoricos(guardada);
+        semana = this.semanaHistorica(guardada, dias);
+      } else {
         try {
-          respuesta = JSON.parse(respuesta);
-        } catch {
-          respuesta = null;
+          const resultado = this.resultadoApi(
+            await firstValueFrom(this.wsdl.previsualizar(fecha))
+          );
+          if (resultado?.code !== '200' || !resultado.dato)
+            throw new Error(resultado?.message || 'No fue posible preparar la semana.');
+          semana = resultado.dato as ServicioSemana;
+
+          if (this.fechaISO(semana.fechaDesde) !== fecha ||
+              this.fechaISO(semana.fechaHasta) !== this.sumarDias(fecha, 6))
+            throw new Error('La previsualización no corresponde al período solicitado.');
+
+          this.validarSieteDias(semana.dias, fecha);
+
+          dias = semana.dias.map(dia => {
+            const turnoAnulado = dia.turnoAnulado === true;
+            const tipoDia = turnoAnulado ? 'LABORABLE' : dia.tipoDia;
+            const modalidad: ModalidadHorario = tipoDia === 'TURNO' ? 'TURNO' :
+              tipoDia === 'INHABIL' ? 'INHABIL' : 'LABORABLE';
+            return {
+              ...dia,
+              tipoDia,
+              tipoDiaOriginal: tipoDia,
+              modalidadManana: modalidad,
+              modalidadTarde: modalidad,
+              modalidadMananaOriginal: modalidad,
+              modalidadTardeOriginal: modalidad,
+              turnoAnulado,
+              motivoAnulacion: dia.motivoAnulacion ?? null,
+              generaTurno: turnoAnulado ? false : dia.generaTurno,
+              rotacionTurno: turnoAnulado ? null : dia.rotacionTurno,
+              grupoTurno: turnoAnulado ? null : dia.grupoTurno,
+              nombreGrupo: turnoAnulado ? null : dia.nombreGrupo,
+              integrantesGrupo: turnoAnulado ? [] : dia.integrantesGrupo,
+              asignaciones: [],
+            };
+          }).sort((a, b) => this.fechaISO(a.fecha).localeCompare(this.fechaISO(b.fecha)));
+
+          if (guardada) {
+            cambiosContexto = this.incorporarBorrador(dias, guardada);
+          }
+        } catch (error: any) {
+          if (!guardada) throw error;
+          // Si no podemos comprobar las condiciones vigentes, mostrar
+          // igualmente el borrador, pero impedir su edición y guardado.
+          contextoNoDisponible = true;
+          dias = this.diasHistoricos(guardada);
+          semana = this.semanaHistorica(guardada, dias);
+          avisoContexto = this.errorApi(error, 'No se pudo validar la configuración vigente.');
         }
       }
 
-      Swal.fire(
-        'Error',
-        respuesta?.message || 'No fue posible consultar la semana.',
-        'error',
-      );
+      // No modificar la pantalla anterior hasta completar la consulta.
+      this.semana = semana;
+      this.dias = dias;
+      this.planilla = guardada?.planilla ?? null;
+      this.observacionesPlanilla = guardada?.planilla.observaciones ?? '';
+      this.advertenciasServidor = guardada?.advertencias || [];
+      this.cambiosContexto = cambiosContexto;
+      this.contextoNoDisponible = contextoNoDisponible;
+      this.avisoContexto = avisoContexto;
+      this.requiereRecargar = false;
+      this.fechaDesde = this.fechaISO(semana.fechaDesde);
+
+      // Comparar con lo guardado, no con un borrador vacío:
+      // también detecta eliminaciones y cambios de modalidad/observaciones.
+      this.huellaGuardada = guardada
+        ? this.huellaSolicitud(this.solicitudGuardada(guardada))
+        : this.huellaSolicitud(this.armarSolicitud());
+
+      const hoy = this.fechaLocalActual();
+      this.diaSeleccionado = this.dias.find(d => this.fechaISO(d.fecha) === hoy) ||
+        this.dias[0] || null;
+
+      this.limpiarFormulario();
+      this.reiniciarAsignacionMultiple();
+    } catch (error: any) {
+      this.restaurarFechaConsulta();
+      Swal.fire('Error', this.errorApi(error, 'No fue posible consultar la semana.'), 'error');
     } finally {
       this.cargando = false;
     }
   }
 
-  // ======================================================
-  // CAMBIAR SEMANA
-  // ======================================================
+  private diasHistoricos(datos: PlanillaServicioDetalle): DiaServicioPorHorario[] {
+    return datos.dias.map(d => {
+      const fecha = this.fechaISO(d.fecha);
+      const numeroDia = new Date(fecha + 'T00:00:00Z').getUTCDay();
+      return {
+        ...d,
+        fecha,
+        nombreDia: ['DOMINGO', 'LUNES', 'MARTES', 'MIÉRCOLES', 'JUEVES', 'VIERNES', 'SÁBADO'][numeroDia],
+        esFinDeSemana: numeroDia === 0 || numeroDia === 6,
+        esFeriado: d.calendarioInhabil != null,
+        generaTurno: d.tipoDia === 'TURNO',
+        tipoDiaOriginal: d.tipoDia,
+        modalidadMananaOriginal: d.modalidadManana,
+        modalidadTardeOriginal: d.modalidadTarde,
+        integrantesGrupo: [],
+        personalConLicencia: [],
+        personalDisponible: [],
+        advertencias: [],
+        asignaciones: d.asignaciones.map(a => this.asignacionRecibida(a)),
+      } as DiaServicioPorHorario;
+    }).sort((a, b) => this.fechaISO(a.fecha).localeCompare(this.fechaISO(b.fecha)));
+  }
 
-  async cambiarSemana(cantidad: number): Promise<void> {
-    if (this.cargando || this.aplicandoMultiple) {
+  private semanaHistorica(
+    datos: PlanillaServicioDetalle, dias: DiaServicioPorHorario[]
+  ): ServicioSemana {
+    // La consulta institucional no reconstruye disponibilidad histórica
+    // a partir de datos actuales que podrían haber cambiado.
+    return {
+      fechaDesde: datos.planilla.fechaDesde,
+      fechaHasta: datos.planilla.fechaHasta,
+      dias,
+      personal: [],
+      horarios: [],
+      licencias: [],
+      advertencias: [],
+    } as ServicioSemana;
+  }
+
+  private asignacionRecibida(item: DetalleServicio): AsignacionServicio {
+    return {
+      ...item,
+      horaDesde: this.normalizarHora(item.horaDesde),
+      horaHasta: this.normalizarHora(item.horaHasta),
+    } as AsignacionServicio;
+  }
+
+  private normalizarHora(hora: string | null | undefined): string | null {
+    if (!hora) return null;
+    return /^\d{2}:\d{2}:00$/.test(hora) ? hora.substring(0, 5) : hora;
+  }
+
+  private incorporarBorrador(
+    dias: DiaServicioPorHorario[], datos: PlanillaServicioDetalle
+  ): string[] {
+    const avisos: string[] = [];
+    for (const dia of dias) {
+      const anterior = datos.dias.find(d => this.fechaISO(d.fecha) === this.fechaISO(dia.fecha))!;
+      const cambioContexto = (dia.calendarioInhabil ?? null) !== anterior.calendarioInhabil ||
+        (dia.rotacionTurno ?? null) !== anterior.rotacionTurno ||
+        (dia.grupoTurno ?? null) !== anterior.grupoTurno ||
+        dia.turnoAnulado !== anterior.turnoAnulado;
+
+      // Mantener las modalidades guardadas siempre que sigan siendo válidas.
+      const admiteManana = this.opcionesModalidad(dia, 'MANANA').includes(anterior.modalidadManana);
+      const admiteTarde = this.opcionesModalidad(dia, 'TARDE').includes(anterior.modalidadTarde);
+      const mantieneTurno = !this.tieneGrupoVigente(dia) ||
+        anterior.modalidadManana === 'TURNO' || anterior.modalidadTarde === 'TURNO';
+
+      if (admiteManana && admiteTarde && mantieneTurno) {
+        dia.modalidadManana = anterior.modalidadManana;
+        dia.modalidadTarde = anterior.modalidadTarde;
+      } else {
+        avisos.push(this.fechaTexto(dia.fecha) +
+          ': las modalidades guardadas ya no corresponden a la configuración vigente.');
+      }
+
+      dia.tipoDia = this.tieneHorarioTurno(dia) ? 'TURNO' :
+        (dia.modalidadManana === 'LABORABLE' || dia.modalidadTarde === 'LABORABLE')
+          ? 'LABORABLE' : 'INHABIL';
+
+      if (cambioContexto) {
+        const antes = anterior.turnoAnulado ? 'Turno anulado' : (anterior.nombreGrupo || 'Sin grupo');
+        const ahora = dia.turnoAnulado ? 'Turno anulado' : (dia.nombreGrupo || 'Sin grupo');
+        avisos.push(this.fechaTexto(dia.fecha) +
+          ': cambió el calendario o la rotación (' + antes + ' → ' + ahora + ').');
+      }
+
+      // Nunca descartar una asignación por un cambio de configuración.
+      dia.asignaciones = anterior.asignaciones.map(a => this.asignacionRecibida(a));
+    }
+    return avisos;
+  }
+
+  private detalleSolicitud(item: AsignacionServicio | DetalleServicio): GuardarDetalleServicio {
+    return {
+      personal: item.personal,
+      tipoServicio: item.tipoServicio as GuardarDetalleServicio['tipoServicio'],
+      turno: (item.turno ?? null) as Turno | null,
+      horaDesde: this.normalizarHora(item.horaDesde),
+      horaHasta: this.normalizarHora(item.horaHasta),
+      finalizaDiaSiguiente: item.finalizaDiaSiguiente === true,
+      descripcion: item.descripcion?.trim() || null,
+      personalReemplazado: item.personalReemplazado ?? null,
+      observaciones: item.observaciones?.trim() || null,
+    };
+  }
+
+  private diaSolicitud(dia: DiaServicioPorHorario | DiaServicio): GuardarDiaServicio {
+    const asignaciones: (AsignacionServicio | DetalleServicio)[] = dia.asignaciones;
+
+    return {
+      fecha: this.fechaISO(dia.fecha),
+      modalidadManana: dia.modalidadManana,
+      modalidadTarde: dia.modalidadTarde,
+      calendarioInhabil: dia.calendarioInhabil ?? null,
+      rotacionTurno: dia.rotacionTurno ?? null,
+      grupoTurno: dia.grupoTurno ?? null,
+      turnoAnulado: dia.turnoAnulado === true,
+      asignaciones: asignaciones.map(a => this.detalleSolicitud(a)),
+    };
+  }
+
+  private armarSolicitud(): GuardarBorradorServicio {
+    return {
+      idPlanillaServicio: this.planilla?.idPlanillaServicio ?? null,
+      controlVersion: this.planilla?.controlVersion ?? null,
+      fechaDesde: this.fechaISO(this.semana?.fechaDesde || ''),
+      observaciones: this.observacionesPlanilla.trim() || null,
+      dias: this.dias.map(d => this.diaSolicitud(d)),
+    };
+  }
+
+  private solicitudGuardada(datos: PlanillaServicioDetalle): GuardarBorradorServicio {
+    return {
+      idPlanillaServicio: datos.planilla.idPlanillaServicio,
+      controlVersion: datos.planilla.controlVersion,
+      fechaDesde: this.fechaISO(datos.planilla.fechaDesde),
+      observaciones: datos.planilla.observaciones?.trim() || null,
+      dias: datos.dias.map(d => this.diaSolicitud(d)),
+    };
+  }
+
+  private huellaSolicitud(solicitud: GuardarBorradorServicio): string {
+    // El token de concurrencia no es un cambio realizado por el usuario.
+    return JSON.stringify({
+      fechaDesde: solicitud.fechaDesde,
+      observaciones: solicitud.observaciones,
+      dias: solicitud.dias.map(d => ({
+        ...d,
+        asignaciones: [...d.asignaciones].sort((a, b) =>
+          JSON.stringify(a).localeCompare(JSON.stringify(b))),
+      })).sort((a, b) => a.fecha.localeCompare(b.fecha)),
+    });
+  }
+
+  private problemasAsignacion(dia: DiaServicioPorHorario, item: AsignacionServicio): string[] {
+    if (this.soloLectura) return [];
+    const problemas: string[] = [];
+    if (!dia.personalDisponible.includes(item.personal) ||
+        dia.personalConLicencia.includes(item.personal)) {
+      problemas.push('El personal ya no está disponible.');
+    }
+
+    if (item.tipoServicio !== 'ESPECIAL') {
+      const turno = item.turno as Turno | null;
+      if (!turno || !this.puedeAsignarHorario(dia, turno)) {
+        problemas.push('El horario ya no está habilitado.');
+      } else {
+        const tipo = this.modalidadHorario(dia, turno) === 'TURNO' ? 'TURNO' : 'HABITUAL';
+        if (item.tipoServicio !== tipo) problemas.push('Cambió la modalidad de este horario.');
+        const horario = this.obtenerHorario(dia, turno);
+        if (!horario ||
+            this.normalizarHora(horario.horaDesde) !== this.normalizarHora(item.horaDesde) ||
+            this.normalizarHora(horario.horaHasta) !== this.normalizarHora(item.horaHasta)) {
+          problemas.push('El horario guardado no coincide con el configurado.');
+        }
+      }
+      if (item.personalReemplazado != null &&
+          (item.tipoServicio !== 'TURNO' ||
+           !dia.integrantesGrupo.includes(item.personalReemplazado))) {
+        problemas.push('El reemplazo no corresponde al grupo vigente.');
+      }
+    }
+
+    if (this.licenciaDiaSiguiente(dia, item.personal, item.finalizaDiaSiguiente === true))
+      problemas.push('El personal tiene licencia al día siguiente.');
+
+    const conflicto = this.conflictoHorario(dia, item.personal, item.horaDesde,
+      item.horaHasta, item.finalizaDiaSiguiente === true, item.turno as Turno | null, item);
+    if (conflicto) problemas.push(conflicto);
+
+    if (item.personalReemplazado != null) {
+      const conflictoReemplazo = this.conflictoHorario(dia, item.personalReemplazado,
+        item.horaDesde, item.horaHasta, item.finalizaDiaSiguiente === true, item.turno as Turno | null, item);
+      if (conflictoReemplazo) problemas.push('Reemplazo: ' + conflictoReemplazo);
+    }
+
+    return problemas;
+  }
+
+  get problemasBorrador(): string[] {
+    if (this.soloLectura) return [];
+    const problemas: string[] = [];
+    for (const dia of this.dias) {
+      if (this.tieneHorarioTurno(dia) && !this.tieneGrupoVigente(dia))
+        problemas.push(this.fechaTexto(dia.fecha) + ': falta una rotación vigente.');
+      for (const a of dia.asignaciones) {
+        for (const problema of this.problemasAsignacion(dia, a))
+          problemas.push(this.fechaTexto(dia.fecha) + ' · ' + a.apellidoPersonal + ', ' + a.nombrePersonal + ': ' + problema);
+      }
+    }
+    return [...new Set(problemas)];
+  }
+
+  async guardarBorrador(): Promise<void> {
+    if (!this.puedeGuardarBorrador) return;
+
+    const problemas = this.problemasBorrador;
+    if (problemas.length) {
+      await Swal.fire({
+        title: 'Revise las asignaciones',
+        text: problemas.slice(0, 6).join('\n') +
+          (problemas.length > 6 ? '\nHay ' + (problemas.length - 6) + ' observaciones adicionales.' : '') +
+          '\nCorrija los horarios o quite y vuelva a asignar el personal afectado.',
+        icon: 'warning',
+      });
       return;
     }
 
-    if (!(await this.confirmarCambiosPendientes())) {
-      return;
-    }
+    const solicitud = this.armarSolicitud();
+    this.guardando = true;
+    try {
+      if (this.planilla && !this.cambiosPendientes && !this.cambiosContexto.length) {
+        const actualizar = await Swal.fire({
+          title: '¿Actualizar borrador?',
+          text: 'Se volverán a validar las asignaciones y se actualizarán los datos institucionales vigentes. La planilla seguirá en borrador.',
+          icon: 'question',
+          showCancelButton: true,
+          confirmButtonText: 'Actualizar borrador',
+          cancelButtonText: 'Cancelar',
+        });
+        if (!actualizar.isConfirmed) return;
+      }
 
-    const base = this.semana
-      ? this.fechaISO(this.semana.fechaDesde)
-      : this.fechaDesde;
+      if (this.cambiosContexto.length) {
+        const confirmacion = await Swal.fire({
+          title: '¿Guardar con la configuración actualizada?',
+          text: 'Se modificaron condiciones de rotación o calendario desde el borrador anterior. Confirme que revisó las asignaciones.',
+          icon: 'warning',
+          showCancelButton: true,
+          confirmButtonText: 'Guardar borrador',
+          cancelButtonText: 'Cancelar',
+        });
+        if (!confirmacion.isConfirmed) return;
+      }
 
-    const fecha = this.sumarDias(base, cantidad * 7);
+      const resultado = this.resultadoApi(
+        await firstValueFrom(this.wsdl.guardarBorrador(solicitud))
+      );
+      if (resultado?.code !== '200' && resultado?.code !== '201')
+        throw new Error(resultado?.message || 'No fue posible guardar el borrador.');
 
-    if (fecha && this.esLunes(fecha)) {
-      await this.cargarSemana(fecha);
+      // No reutilizar el ROWVERSION anterior si la respuesta es incompleta.
+      this.validarPlanillaRecibida(resultado.dato, solicitud.fechaDesde);
+      const guardada = resultado.dato as PlanillaServicioDetalle;
+      if (guardada.planilla.estado !== 'BORRADOR' ||
+          (solicitud.idPlanillaServicio != null &&
+           guardada.planilla.idPlanillaServicio !== solicitud.idPlanillaServicio)) {
+        throw new Error('La respuesta del guardado no corresponde al borrador solicitado.');
+      }
+
+      const fechaSeleccionada = this.diaSeleccionado?.fecha;
+      // Actualizar los datos persistidos, manteniendo la información
+      // de disponibilidad de la semana que el usuario estaba editando.
+      this.dias = this.dias.map(d => {
+        const guardado = guardada.dias.find(g => this.fechaISO(g.fecha) === this.fechaISO(d.fecha))!;
+        return {
+          ...d,
+          ...guardado,
+          fecha: this.fechaISO(guardado.fecha),
+          tipoDiaOriginal: guardado.tipoDia,
+          modalidadMananaOriginal: guardado.modalidadManana,
+          modalidadTardeOriginal: guardado.modalidadTarde,
+          asignaciones: guardado.asignaciones.map(a => this.asignacionRecibida(a)),
+        };
+      });
+      this.planilla = guardada.planilla;
+      this.observacionesPlanilla = guardada.planilla.observaciones ?? '';
+      this.advertenciasServidor = guardada.advertencias || [];
+      this.cambiosContexto = [];
+      this.requiereRecargar = false;
+      this.huellaGuardada = this.huellaSolicitud(this.solicitudGuardada(guardada));
+      this.diaSeleccionado = this.dias.find(d =>
+        this.fechaISO(d.fecha) === this.fechaISO(fechaSeleccionada || '')) || this.dias[0] || null;
+      this.limpiarFormulario();
+      this.reiniciarAsignacionMultiple();
+
+      await Swal.fire(
+        'Borrador guardado',
+        'La planilla se guardó correctamente.' +
+          (this.advertenciasServidor.length ? ' Revise las advertencias de validación.' : ''),
+        'success'
+      );
+    } catch (error: any) {
+      // Ante un error de red o una respuesta inesperada, el servidor
+      // podría haber guardado. Evitar repetir sin recuperar el resultado.
+      const incierto = error?.status === 0 || error?.status >= 500 ||
+        typeof error?.status !== 'number';
+      this.requiereRecargar = incierto || error?.status === 409;
+      await Swal.fire({
+        title: error?.status === 409 ? 'Conflicto de guardado' : 'No se pudo completar el guardado',
+        text: this.errorApi(error, 'No fue posible guardar el borrador.') +
+          (this.requiereRecargar ? ' Consulte nuevamente la semana para verificar el resultado.' : '') +
+          ' Los cambios de la pantalla se conservan.',
+        icon: error?.status === 409 ? 'warning' : 'error',
+      });
+    } finally {
+      this.guardando = false;
     }
   }
 
-  seleccionarDia(dia: DiaServicioEdicion): void {
-    this.diaSeleccionado = dia;
+  // ======================================================
+  // CONFIRMACION OFICIAL DE PLANILLA SEMANAL
+  // ======================================================
 
+  async confirmarPlanilla(): Promise<void> {
+    if (!this.puedeConfirmarPlanilla || !this.planilla) return;
+
+    const borrador = this.planilla;
+    const solicitud: PrevisualizarConfirmacionServicio = {
+      idPlanillaServicio: borrador.idPlanillaServicio,
+      controlVersion: borrador.controlVersion,
+    };
+    const fecha = this.fechaISO(borrador.fechaDesde);
+    let envioDefinitivo = false;
+
+    // Bloquear la edición durante toda la operación, incluida la
+    // lectura de advertencias. La misma versión se usa en ambos pasos.
+    this.faseConfirmacion = 'VALIDANDO';
+    try {
+      const resultado = this.resultadoApi(
+        await firstValueFrom(this.wsdl.previsualizarConfirmacion(solicitud))
+      );
+      if (resultado?.code !== '200' || !resultado.dato)
+        throw new Error(resultado?.message || 'No fue posible validar la confirmación.');
+
+      const validacion = resultado.dato as ResultadoConfirmacionServicio;
+      this.validarRespuestaConfirmacion(validacion, borrador);
+      this.advertenciasServidor = [...validacion.advertencias];
+
+      this.faseConfirmacion = 'REVISION';
+      const acepta = await this.revisarConfirmacion(validacion);
+      if (!acepta) return;
+
+      // Defensa adicional ante cambios locales durante el diálogo.
+      if (this.planilla !== borrador || this.cambiosPendientes ||
+          this.cambiosContexto.length || this.requiereRecargar ||
+          !this.puedeOficializar) {
+        throw new Error('La planilla cambió. Vuelva a realizar la validación.');
+      }
+
+      const confirmacion: ConfirmarPlanillaServicio = {
+        ...solicitud,
+        tokenPrevisualizacion: validacion.tokenPrevisualizacion,
+        aceptaAdvertencias: validacion.advertencias.length > 0,
+      };
+
+      this.faseConfirmacion = 'CONFIRMANDO';
+      envioDefinitivo = true;
+      const respuesta = this.resultadoApi(
+        await firstValueFrom(this.wsdl.confirmar(confirmacion))
+      );
+      if (respuesta?.code !== '200' || !respuesta.dato)
+        throw new Error(respuesta?.message || 'No se recibió el resultado de la confirmación.');
+
+      const confirmada = respuesta.dato as PlanillaServicioDetalle;
+      this.validarPlanillaRecibida(confirmada, fecha);
+      const p = confirmada.planilla;
+      if (p.idPlanillaServicio !== borrador.idPlanillaServicio ||
+          p.version !== borrador.version || p.estado !== 'CONFIRMADA' ||
+          !p.vigente || !p.activo || !p.fechaConfirmacion ||
+          !(Number(p.usuarioConfirma) > 0) ||
+          typeof p.controlVersion !== 'string' || !p.controlVersion ||
+          p.controlVersion === borrador.controlVersion ||
+          this.huellaSolicitud(this.solicitudGuardada(confirmada)) !== this.huellaGuardada) {
+        throw new Error('No se pudo comprobar que la respuesta corresponda al borrador confirmado.');
+      }
+
+      // Usar exclusivamente la instantánea institucional de la API.
+      // No volver a incorporar grupos, licencias ni horarios actuales.
+      const fechaSeleccionada = this.diaSeleccionado?.fecha;
+      const dias = this.diasHistoricos(confirmada);
+      const semana = this.semanaHistorica(confirmada, dias);
+      this.semana = semana;
+      this.dias = dias;
+      this.planilla = p;
+      this.fechaDesde = fecha;
+      this.observacionesPlanilla = p.observaciones ?? '';
+      this.advertenciasServidor = Array.isArray(confirmada.advertencias)
+        ? confirmada.advertencias : [...validacion.advertencias];
+      this.cambiosContexto = [];
+      this.contextoNoDisponible = false;
+      this.avisoContexto = '';
+      this.requiereRecargar = false;
+      this.huellaGuardada = this.huellaSolicitud(this.solicitudGuardada(confirmada));
+      this.diaSeleccionado = dias.find(d =>
+        this.fechaISO(d.fecha) === this.fechaISO(fechaSeleccionada || '')) || dias[0] || null;
+      this.limpiarFormulario();
+      this.reiniciarAsignacionMultiple();
+
+      this.faseConfirmacion = 'REVISION';
+      await Swal.fire({
+        title: 'Planilla confirmada',
+        text: 'La planilla semanal quedó confirmada oficialmente. Para realizar cambios posteriores será necesario rectificarla.',
+        icon: 'success',
+        confirmButtonText: 'Aceptar',
+      });
+    } catch (error: any) {
+      // El POST definitivo puede haberse ejecutado aunque se pierda
+      // la respuesta. No repetir ni permitir nuevas ediciones a ciegas.
+      const conflicto = error?.status === 409;
+      const incierto = envioDefinitivo &&
+        (error?.status === 0 || error?.status >= 500 ||
+          typeof error?.status !== 'number');
+      this.requiereRecargar = conflicto || incierto;
+      this.faseConfirmacion = 'REVISION';
+      await Swal.fire({
+        title: error?.status === 403 ? 'Operación no autorizada' :
+          conflicto ? 'La planilla requiere revisión' :
+          incierto ? 'Resultado de confirmación no verificado' : 'No se pudo confirmar',
+        text: this.errorApi(error, 'No fue posible confirmar la planilla.') +
+          (this.requiereRecargar
+            ? ' Consulte nuevamente la semana. Si sigue en borrador, revise o actualice sus datos antes de volver a confirmar.'
+            : ' La pantalla conserva el borrador.'),
+        icon: conflicto || incierto ? 'warning' : 'error',
+      });
+    } finally {
+      this.faseConfirmacion = null;
+    }
+  }
+
+  private validarRespuestaConfirmacion(
+    datos: ResultadoConfirmacionServicio, borrador: PlanillaServicio
+  ): void {
+    if (!datos || datos.idPlanillaServicio !== borrador.idPlanillaServicio ||
+        datos.controlVersion !== borrador.controlVersion ||
+        datos.version !== borrador.version ||
+        this.fechaISO(datos.fechaDesde) !== this.fechaISO(borrador.fechaDesde) ||
+        this.fechaISO(datos.fechaHasta) !== this.fechaISO(borrador.fechaHasta) ||
+        datos.totalAsignaciones !== this.totalAsignaciones ||
+        datos.totalAsignaciones < 1 ||
+        typeof datos.tokenPrevisualizacion !== 'string' ||
+        !/^[0-9a-f]{64}$/i.test(datos.tokenPrevisualizacion) ||
+        !Array.isArray(datos.advertencias) ||
+        datos.advertencias.some(a => typeof a !== 'string')) {
+      throw new Error('La validación recibida no corresponde a la planilla guardada.');
+    }
+  }
+
+  private async revisarConfirmacion(datos: ResultadoConfirmacionServicio): Promise<boolean> {
+    // Construir nodos de texto: los mensajes de la API nunca se
+    // interpretan como código HTML en SweetAlert2.
+    const contenido = document.createElement('div');
+    contenido.className = 'text-start';
+
+    const resumen = document.createElement('p');
+    resumen.textContent =
+      'Semana: ' + this.fechaTexto(datos.fechaDesde) + ' al ' +
+      this.fechaTexto(datos.fechaHasta) + ' · Versión ' + datos.version +
+      ' · ' + datos.totalAsignaciones + ' asignaciones.';
+    contenido.appendChild(resumen);
+
+    if (datos.advertencias.length) {
+      const titulo = document.createElement('strong');
+      titulo.className = 'text-warning';
+      titulo.textContent = 'Advertencias (' + datos.advertencias.length + ')';
+      contenido.appendChild(titulo);
+      const lista = document.createElement('ul');
+      lista.className = 'mt-2 mb-3 ps-3';
+      lista.style.maxHeight = '240px';
+      lista.style.overflowY = 'auto';
+      for (const aviso of datos.advertencias) {
+        const item = document.createElement('li');
+        item.className = 'mb-2';
+        item.textContent = aviso;
+        lista.appendChild(item);
+      }
+      contenido.appendChild(lista);
+    }
+
+    const nota = document.createElement('p');
+    nota.className = 'small mb-0';
+    nota.textContent = 'Al confirmar, la planilla quedará protegida contra modificaciones directas.';
+    contenido.appendChild(nota);
+
+    const opciones = {
+      title: '¿Confirmar planilla semanal?',
+      html: contenido,
+      showCancelButton: true,
+      confirmButtonText: 'Confirmar planilla',
+      cancelButtonText: 'Cancelar',
+      confirmButtonColor: '#0d47a1',
+      focusCancel: true,
+      allowOutsideClick: false,
+      allowEscapeKey: true,
+      width: 640,
+    };
+
+    if (datos.advertencias.length) {
+      const resultado = await Swal.fire({
+        ...opciones,
+        icon: 'warning',
+        input: 'checkbox',
+        inputValue: 0,
+        inputPlaceholder: 'He revisado y acepto todas las advertencias.',
+        inputValidator: valor => Number(valor) !== 1
+          ? 'Debe aceptar las advertencias para confirmar.' : undefined,
+      });
+      return resultado.isConfirmed && Number(resultado.value) === 1;
+    }
+
+    const resultado = await Swal.fire({ ...opciones, icon: 'question' });
+    return resultado.isConfirmed;
+  }
+
+  async cambiarSemana(cantidad: number): Promise<void> {
+    if (this.ocupado) return;
+    if (!(await this.confirmarCambiosPendientes())) return;
+    const base = this.semana ? this.fechaISO(this.semana.fechaDesde) : this.fechaDesde;
+    const fecha = this.sumarDias(base, cantidad * 7);
+    if (fecha && this.esLunes(fecha)) await this.cargarSemana(fecha);
+  }
+
+  seleccionarDia(dia: DiaServicioPorHorario): void {
+    if (this.ocupado) return;
+    this.diaSeleccionado = dia;
     this.limpiarFormulario();
   }
 
   // ======================================================
   // CLASIFICACION DEL DIA
   // ======================================================
-
-  puedeCambiarTipoDia(): boolean {
-    const dia = this.diaSeleccionado;
-
-    return (
-      !!dia &&
-      !dia.turnoAnulado &&
-      dia.esFeriado &&
-      !dia.generaTurno &&
-      !dia.esFinDeSemana &&
-      !dia.rotacionTurno
-    );
+  modalidadHorario(dia: DiaServicioPorHorario, turno: Turno): ModalidadHorario {
+    return turno === 'MANANA' ? dia.modalidadManana : dia.modalidadTarde;
   }
 
-  cambiarTipoDia(tipoDia: string): void {
+  textoModalidad(modalidad: ModalidadHorario): string {
+    switch (modalidad) {
+      case 'TURNO': return 'Turno de grupo';
+      case 'INHABIL': return 'Inhábil';
+      default: return 'Jornada habitual';
+    }
+  }
+
+  tieneGrupoVigente(dia: DiaServicioPorHorario): boolean {
+    return !dia.turnoAnulado && !!dia.rotacionTurno && !!dia.grupoTurno;
+  }
+
+  opcionesModalidad(dia: DiaServicioPorHorario, turno: Turno): ModalidadHorario[] {
+    // Los turnos se designan en Rotación de turnos. Aquí no se elige el grupo.
+    if (this.tieneGrupoVigente(dia)) return ['LABORABLE', 'TURNO'];
+    if (!dia.turnoAnulado && dia.esFeriado && !dia.esFinDeSemana &&
+        !dia.generaTurno && !dia.rotacionTurno) return ['LABORABLE', 'INHABIL'];
+    return [this.modalidadHorario(dia, turno)];
+  }
+
+  cambiarModalidadHorario(turno: Turno, nueva: string): void {
     const dia = this.diaSeleccionado;
+    if (!dia || !this.puedeEditar) return;
+    const modalidad = nueva as ModalidadHorario;
+    if (!this.opcionesModalidad(dia, turno).includes(modalidad) ||
+        this.modalidadHorario(dia, turno) === modalidad) return;
 
-    if (!dia || !this.puedeCambiarTipoDia()) {
+    if (dia.asignaciones.some(a => a.tipoServicio !== 'ESPECIAL' && a.turno === turno)) {
+      Swal.fire('Atención', 'Quite las asignaciones de ese horario antes de cambiar su modalidad.', 'warning');
       return;
     }
 
-    if (tipoDia !== 'LABORABLE' && tipoDia !== 'INHABIL') {
+    // No cancelar una rotación vigente desde Servicios DTI.
+    const otra = this.modalidadHorario(dia, turno === 'MANANA' ? 'TARDE' : 'MANANA');
+    if (this.tieneGrupoVigente(dia) && otra !== 'TURNO' && modalidad !== 'TURNO') {
+      Swal.fire('Atención',
+        'Debe mantenerse al menos un horario de turno de grupo. Para anular toda la rotación utilice Rotación de turnos.',
+        'warning');
       return;
     }
 
-    if (dia.tipoDia === tipoDia) {
-      return;
-    }
+    if (turno === 'MANANA') dia.modalidadManana = modalidad;
+    else dia.modalidadTarde = modalidad;
 
-    if (dia.asignaciones.some((item) => item.tipoServicio !== 'ESPECIAL')) {
-      Swal.fire(
-        'Atención',
-        'Quite las asignaciones habituales antes de cambiar el tipo de día.',
-        'warning',
-      );
+    // Mantener el tipo de día compatible con los modelos anteriores.
+    // Las modalidades independientes son la fuente de decisión para asignar.
+    dia.tipoDia = this.tieneHorarioTurno(dia) ? 'TURNO' :
+      (dia.modalidadManana === 'LABORABLE' || dia.modalidadTarde === 'LABORABLE')
+        ? 'LABORABLE' : 'INHABIL';
 
-      return;
-    }
-
-    dia.tipoDia = tipoDia;
-
-    if (tipoDia !== 'LABORABLE') {
-      this.seleccionarDiaMultiple(dia.fecha, false);
-    }
-
+    if (!this.esDiaLaborable(dia)) this.seleccionarDiaMultiple(dia.fecha, false);
     this.limpiarFormulario();
   }
 
-  // ======================================================
-  // DIAS CON TURNO ANULADO
-  // ======================================================
-
-  etiquetaTipoDia(dia: DiaServicioEdicion): string {
-    return dia.turnoAnulado ? 'TURNO ANULADO' : dia.tipoDia;
+  tieneHorarioTurno(dia: DiaServicioPorHorario): boolean {
+    return dia.modalidadManana === 'TURNO' || dia.modalidadTarde === 'TURNO';
   }
 
-  puedeAsignarServicioRegular(dia: DiaServicioEdicion | null): boolean {
-    return (
-      !!dia &&
-      !dia.turnoAnulado &&
-      (dia.tipoDia === 'LABORABLE' || dia.tipoDia === 'TURNO')
-    );
+  esDiaMixto(dia: DiaServicioPorHorario): boolean {
+    return dia.modalidadManana !== dia.modalidadTarde;
   }
 
-  esDiaLaborable(dia: DiaServicioEdicion): boolean {
-    return dia.tipoDia === 'LABORABLE' && !dia.turnoAnulado;
+  etiquetaTipoDia(dia: DiaServicioPorHorario): string {
+    return this.esDiaMixto(dia) ? 'MIXTO' : dia.modalidadManana;
   }
 
-  advertenciasDia(dia: DiaServicioEdicion): string[] {
-    const advertencias = dia.advertencias || [];
+  puedeAsignarHorario(dia: DiaServicioPorHorario | null, turno: Turno): boolean {
+    if (!dia) return false;
+    const modalidad = this.modalidadHorario(dia, turno);
+    // Inhábil es una condición de calendario, no una prohibición
+    // de asignar personal por directiva.
+    return modalidad === 'LABORABLE' ||
+      modalidad === 'INHABIL' ||
+      (modalidad === 'TURNO' && this.tieneGrupoVigente(dia));
+  }
 
-    // La anulación ya se muestra en un panel específico.
+  mostrarPanelHorario(dia: DiaServicioPorHorario, turno: Turno): boolean {
+    return this.puedeAsignarHorario(dia, turno) ||
+      dia.asignaciones.some(a => a.turno === turno);
+  }
 
-    return dia.turnoAnulado
-      ? advertencias.filter(
-          (mensaje) =>
-            mensaje !== 'La rotación de este día se encuentra anulada.',
-        )
+  puedeAsignarServicioRegular(dia: DiaServicioPorHorario | null): boolean {
+    return this.puedeAsignarHorario(dia, 'MANANA') || this.puedeAsignarHorario(dia, 'TARDE');
+  }
+
+  esDiaLaborable(dia: DiaServicioPorHorario, turno: Turno = this.turnoMultiple): boolean {
+    return this.modalidadHorario(dia, turno) === 'LABORABLE';
+  }
+
+  // La asignación múltiple admite inhábiles seleccionados expresamente;
+  // "Todos los habituales" sigue excluyéndolos.
+  puedeAsignarMultiple(dia: DiaServicioPorHorario): boolean {
+    const modalidad = this.modalidadHorario(dia, this.turnoMultiple);
+    return modalidad === 'LABORABLE' || modalidad === 'INHABIL';
+  }
+
+  cambiarTurnoMultiple(turno: Turno): void {
+    if (!this.puedeEditar) return;
+    this.turnoMultiple = turno;
+    this.diasMultiple = this.diasMultiple.filter(fecha =>
+      this.diasLaborablesMultiple.some(d => this.fechaISO(d.fecha) === fecha));
+  }
+
+  advertenciasDia(dia: DiaServicioPorHorario): string[] {
+    if (this.soloLectura) return dia.advertencias || [];
+    const advertencias = [...(dia.advertencias || [])];
+    const visibles = dia.turnoAnulado
+      ? advertencias.filter(mensaje =>
+          mensaje !== 'La rotación de este día se encuentra anulada.')
       : advertencias;
+
+    // Mostrar siempre los avisos de posibles cruces mientras existan
+    // asignaciones con horarios indeterminados en la semana.
+    for (const a of dia.asignaciones) {
+      for (const problema of this.problemasAsignacion(dia, a))
+        visibles.push(a.apellidoPersonal + ', ' + a.nombrePersonal + ': ' + problema);
+      const revision = this.evaluarHorario(
+        dia, a.personal, a.horaDesde, a.horaHasta,
+        a.finalizaDiaSiguiente === true, a.turno as Turno | null, a);
+      if (revision.avisos.length) {
+        visibles.push(a.apellidoPersonal + ', ' + a.nombrePersonal + ': ' + revision.avisos.join(' '));
+      }
+    }
+    if (dia.asignaciones.some(a => a.finalizaDiaSiguiente) &&
+        !this.dias.some(d => this.fechaISO(d.fecha) === this.sumarDias(dia.fecha, 1))) {
+      visibles.push('Hay servicios que continúan fuera de la semana visible. Verifique horarios y licencias de la semana siguiente.');
+    }
+
+    return visibles;
   }
 
   // ======================================================
   // DISPONIBILIDAD Y REEMPLAZOS
   // ======================================================
-
   get personalDisponible(): PersonalSemanaServicio[] {
     const dia = this.diaSeleccionado;
-
-    if (!dia || !this.semana) {
-      return [];
-    }
-
-    const ocupados = new Set(dia.asignaciones.map((item) => item.personal));
-
-    const reemplazados = new Set(
-      dia.asignaciones.map((item) => item.personalReemplazado),
-    );
+    if (!dia || !this.semana) return [];
 
     return this.semana.personal
-      .filter(
-        (p) =>
-          dia.personalDisponible.includes(p.idPersonal) &&
-          !dia.personalConLicencia.includes(p.idPersonal) &&
-          !ocupados.has(p.idPersonal) &&
-          !reemplazados.has(p.idPersonal),
+      .filter(p =>
+        dia.personalDisponible.includes(p.idPersonal) &&
+        !dia.personalConLicencia.includes(p.idPersonal)
       )
       .sort((a, b) => {
         const grupoA = dia.integrantesGrupo.includes(a.idPersonal) ? 0 : 1;
-
         const grupoB = dia.integrantesGrupo.includes(b.idPersonal) ? 0 : 1;
-
-        return (
-          grupoA - grupoB ||
+        return grupoA - grupoB ||
           a.apellido.localeCompare(b.apellido, 'es') ||
-          a.nombre.localeCompare(b.nombre, 'es')
-        );
+          a.nombre.localeCompare(b.nombre, 'es');
       });
   }
 
   esIntegranteGrupo(idPersonal: number): boolean {
     const dia = this.diaSeleccionado;
-
-    return (
-      !!dia && !dia.turnoAnulado && dia.integrantesGrupo.includes(idPersonal)
-    );
+    return !!dia && !dia.turnoAnulado &&
+      dia.integrantesGrupo.includes(idPersonal);
   }
-
-  // ======================================================
-  // PERSONAL DE LICENCIA
-  // ======================================================
 
   get personalDeLicencia(): PersonalSemanaServicio[] {
     const dia = this.diaSeleccionado;
-
-    if (!dia || !this.semana) {
-      return [];
-    }
-
-    return this.semana.personal.filter((p) =>
-      dia.personalConLicencia.includes(p.idPersonal),
-    );
+    if (!dia || !this.semana) return [];
+    return this.semana.personal.filter(p => dia.personalConLicencia.includes(p.idPersonal));
   }
-
-  // ======================================================
-  // POSIBLES REEMPLAZADOS
-  // ======================================================
 
   get posiblesReemplazados(): PersonalSemanaServicio[] {
     const dia = this.diaSeleccionado;
-
-    if (!dia || !this.semana || dia.turnoAnulado || dia.tipoDia !== 'TURNO') {
-      return [];
-    }
-
-    return this.semana.personal.filter(
-      (p) =>
-        dia.integrantesGrupo.includes(p.idPersonal) &&
-        p.idPersonal !== this.personalSeleccionado &&
-        !dia.asignaciones.some(
-          (a) =>
-            a.personal === p.idPersonal ||
-            a.personalReemplazado === p.idPersonal,
-        ),
+    const turno = this.turnoSeleccionado;
+    if (!dia || !this.semana || turno === 'ESPECIAL' ||
+        this.modalidadHorario(dia, turno) !== 'TURNO' ||
+        !this.tieneGrupoVigente(dia)) return [];
+    const h = this.obtenerHorario(dia, turno);
+    if (!h) return [];
+    return this.semana.personal.filter(p =>
+      dia.integrantesGrupo.includes(p.idPersonal) &&
+      p.idPersonal !== this.personalSeleccionado &&
+      !this.conflictoHorario(dia, p.idPersonal, h.horaDesde, h.horaHasta, false, turno)
     );
   }
 
-  cambiarPersonal(idPersonal: number | null): void {
-    this.personalSeleccionado = idPersonal;
+  mostrarReemplazo(dia: DiaServicioPorHorario): boolean {
+    return this.turnoSeleccionado !== 'ESPECIAL' &&
+      this.modalidadHorario(dia, this.turnoSeleccionado) === 'TURNO' &&
+      this.tieneGrupoVigente(dia);
+  }
 
+  cambiarPersonal(idPersonal: number | null): void {
+    if (!this.puedeEditar) return;
+    this.personalSeleccionado = idPersonal;
     this.personalReemplazado = null;
   }
 
   cambiarTurno(turno: TurnoEdicion): void {
+    if (!this.puedeEditar) return;
     this.turnoSeleccionado =
-      turno === 'ESPECIAL' ||
-      this.puedeAsignarServicioRegular(this.diaSeleccionado)
-        ? turno
-        : 'ESPECIAL';
-
+      turno === 'ESPECIAL' || this.puedeAsignarHorario(this.diaSeleccionado, turno)
+        ? turno : 'ESPECIAL';
     this.personalReemplazado = null;
-
     this.descripcionServicio = '';
-
     this.horaDesdeEspecial = '';
-
     this.horaHastaEspecial = '';
+    this.finalizaDiaSiguienteEspecial = false;
   }
 
-  // ======================================================
-  // HORARIOS
-  // ======================================================
+  obtenerHorario(dia: DiaServicioPorHorario, turno: Turno): HorarioSemanaServicio | null {
+    if (!this.puedeAsignarHorario(dia, turno)) return null;
 
-  obtenerHorario(
-    dia: DiaServicioEdicion,
-    turno: Turno,
-  ): HorarioSemanaServicio | null {
-    if (!this.puedeAsignarServicioRegular(dia)) {
-      return null;
-    }
-
-    const horarios =
-      this.semana?.horarios.filter(
-        (h) => h.tipoDia === dia.tipoDia && h.turno === turno,
-      ) || [];
-
-    if (horarios.length !== 1) {
-      return null;
-    }
-
+    const modalidad = this.modalidadHorario(dia, turno);
+    // No hay una configuración de horarios INHABIL en el sistema.
+    // Si se asigna personal sin grupo en un inhábil, se utiliza
+    // el horario habitual configurado, sin alterar el tipo de día.
+    const tipoHorario = modalidad === 'INHABIL' ? 'LABORABLE' : modalidad;
+    const horarios = this.semana?.horarios.filter(h =>
+      h.tipoDia === tipoHorario && h.turno === turno
+    ) || [];
+    if (horarios.length !== 1) return null;
     const h = horarios[0];
-
     return h.horaDesde && h.horaHasta && h.horaDesde < h.horaHasta ? h : null;
   }
 
-  textoHorario(dia: DiaServicioEdicion, turno: Turno): string {
+  textoHorario(dia: DiaServicioPorHorario, turno: Turno): string {
+    if (this.soloLectura) {
+      const horas = [...new Set(dia.asignaciones
+        .filter(a => a.turno === turno)
+        .map(a => this.textoHorarioAsignado(a)))];
+      return horas.length === 1 ? horas[0] :
+        horas.length > 1 ? 'Ver horarios registrados' : 'Sin asignaciones';
+    }
     const horario = this.obtenerHorario(dia, turno);
-
     return horario
       ? horario.horaDesde + ' a ' + horario.horaHasta
       : 'Sin horario válido configurado';
   }
 
   // ======================================================
-  // ASIGNACION INDIVIDUAL
+  // VALIDACION DE SUPERPOSICIONES
   // ======================================================
 
+  private intervaloHorario(
+    fecha: string,
+    desde: string | null | undefined,
+    hasta: string | null | undefined,
+    finalizaDiaSiguiente: boolean
+  ): { inicio: number; fin: number; indeterminado: boolean } {
+    const base = Date.parse(this.fechaISO(fecha) + 'T00:00:00Z');
+    const aMinutos = (hora: string | null | undefined): number | null => {
+      if (!hora || !/^([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9])?$/.test(hora)) return null;
+      const [hh, mm, ss = 0] = hora.split(':').map(Number);
+      return hh * 60 + mm + ss / 60;
+    };
+    const inicioMinutos = aMinutos(desde);
+    const finMinutos = aMinutos(hasta);
+    // Un extremo desconocido no prueba una superposición.
+    // Se advierte sobre la posibilidad sin bloquear la asignación.
+    const inicio = base + (inicioMinutos ?? 0) * 60000;
+    const fin = finMinutos === null ? Number.POSITIVE_INFINITY :
+      base + finMinutos * 60000 + (finalizaDiaSiguiente ? 86400000 : 0);
+    return { inicio, fin, indeterminado: inicioMinutos === null || finMinutos === null };
+  }
+
+  private evaluarHorario(
+    dia: DiaServicioPorHorario,
+    idPersonal: number,
+    desde: string | null | undefined,
+    hasta: string | null | undefined,
+    finalizaDiaSiguiente: boolean,
+    turno: Turno | null,
+    excluir?: AsignacionServicio
+  ): { error: string | null; avisos: string[] } {
+    const avisos: string[] = [];
+    const candidato = this.intervaloHorario(dia.fecha, desde, hasta, finalizaDiaSiguiente);
+    for (const otroDia of this.dias) {
+      for (const a of otroDia.asignaciones) {
+        if (a === excluir ||
+            (a.personal !== idPersonal && a.personalReemplazado !== idPersonal)) continue;
+        if (turno !== null && a.turno === turno &&
+            this.fechaISO(otroDia.fecha) === this.fechaISO(dia.fecha)) {
+          return { error: 'Ya posee una asignación o reemplazo para ese horario.', avisos };
+        }
+        const otro = this.intervaloHorario(
+          otroDia.fecha, a.horaDesde, a.horaHasta, a.finalizaDiaSiguiente === true);
+        if (candidato.inicio < otro.fin && otro.inicio < candidato.fin) {
+          const detalle = this.fechaTexto(otroDia.fecha) + ' (' + this.textoHorarioAsignado(a) + ').';
+          if (candidato.indeterminado || otro.indeterminado) {
+            avisos.push('Posible superposición con servicio o reemplazo del ' + detalle +
+              ' Falta determinar el horario.');
+          } else {
+            return { error: 'El horario coincide con otro servicio o reemplazo del ' + detalle, avisos };
+          }
+        }
+      }
+    }
+    return { error: null, avisos: [...new Set(avisos)] };
+  }
+
+  private conflictoHorario(
+    dia: DiaServicioPorHorario,
+    idPersonal: number,
+    desde: string | null | undefined,
+    hasta: string | null | undefined,
+    finalizaDiaSiguiente: boolean,
+    turno: Turno | null,
+    excluir?: AsignacionServicio
+  ): string | null {
+    return this.evaluarHorario(
+      dia, idPersonal, desde, hasta, finalizaDiaSiguiente, turno, excluir).error;
+  }
+
+  private mostrarAvisosHorario(avisos: string[]): void {
+    if (avisos.length) {
+      Swal.fire('Asignación con advertencia', [...new Set(avisos)].join(' '), 'warning');
+    }
+  }
+
+  private licenciaDiaSiguiente(
+    dia: DiaServicioPorHorario, idPersonal: number, finalizaDiaSiguiente: boolean
+  ): boolean {
+    if (!finalizaDiaSiguiente) return false;
+    const siguiente = this.dias.find(d =>
+      this.fechaISO(d.fecha) === this.sumarDias(dia.fecha, 1));
+    return !!siguiente && siguiente.personalConLicencia.includes(idPersonal);
+  }
+
+  // ======================================================
+  // HORARIOS DE SERVICIOS ESPECIALES
+  // ======================================================
+
+  actualizarHorarioEspecial(): void {
+    if (!this.puedeEditar) return;
+    if (!this.horaDesdeEspecial || !this.horaHastaEspecial) {
+      this.finalizaDiaSiguienteEspecial = false;
+    }
+  }
+
+  private validarHorarioEspecial(
+    desde: string | null,
+    hasta: string | null,
+    diaSiguiente: boolean
+  ): string | null {
+    const formato = /^([01][0-9]|2[0-3]):[0-5][0-9]$/;
+
+    if ((desde !== null && !formato.test(desde)) ||
+        (hasta !== null && !formato.test(hasta))) {
+      return 'Ingrese horas válidas en formato HH:mm.';
+    }
+    if (hasta && !desde) {
+      return 'Ingrese la hora de inicio antes de indicar la hora de finalización.';
+    }
+    if (diaSiguiente && (!desde || !hasta)) {
+      return 'Para indicar el día siguiente, ingrese ambas horas.';
+    }
+    if (desde && hasta && !diaSiguiente && hasta <= desde) {
+      return 'La hora de finalización debe ser posterior al inicio. Si termina al día siguiente, marque esa opción.';
+    }
+    return null;
+  }
+
+  textoHorarioAsignado(item: AsignacionServicio): string {
+    if (!item.horaDesde) return 'Sin horario fijo';
+
+    const desde = this.normalizarHora(item.horaDesde);
+    if (!item.horaHasta) return 'Desde ' + desde + ' (fin a determinar)';
+
+    const hasta = this.normalizarHora(item.horaHasta);
+    return desde + ' - ' + hasta +
+      (item.finalizaDiaSiguiente ? ' (+1 día)' : '');
+  }
+
+  async editarHorarioEspecial(item: AsignacionServicio): Promise<void> {
+    const dia = this.diaSeleccionado;
+    if (!dia || item.tipoServicio !== 'ESPECIAL' ||
+        !this.puedeEditar || !dia.asignaciones.includes(item)) return;
+
+    const confirmacion = await Swal.fire({
+      title: 'Editar horario del servicio',
+      html: `
+        <div class="text-start">
+          <label for="swal-hora-desde">Hora de inicio (opcional)</label>
+          <input id="swal-hora-desde" type="time" class="form-control mb-3">
+          <label for="swal-hora-hasta">Hora de finalización (opcional)</label>
+          <input id="swal-hora-hasta" type="time" class="form-control mb-2">
+          <div class="form-check">
+            <input class="form-check-input" id="swal-dia-siguiente" type="checkbox">
+            <label class="form-check-label" for="swal-dia-siguiente">
+              Finaliza al día siguiente
+            </label>
+          </div>
+          <small class="text-muted d-block mt-2">
+            Deje la hora de finalización vacía si todavía no se conoce.
+          </small>
+        </div>
+      `,
+      showCancelButton: true,
+      confirmButtonText: 'Guardar horario',
+      cancelButtonText: 'Cancelar',
+      focusConfirm: false,
+      didOpen: popup => {
+        const desde = popup.querySelector<HTMLInputElement>('#swal-hora-desde')!;
+        const hasta = popup.querySelector<HTMLInputElement>('#swal-hora-hasta')!;
+        const siguiente = popup.querySelector<HTMLInputElement>('#swal-dia-siguiente')!;
+
+        desde.value = item.horaDesde?.substring(0, 5) || '';
+        hasta.value = item.horaHasta?.substring(0, 5) || '';
+        siguiente.checked = item.finalizaDiaSiguiente === true;
+
+        const actualizar = () => {
+          siguiente.disabled = !desde.value || !hasta.value;
+          if (siguiente.disabled) siguiente.checked = false;
+        };
+        desde.addEventListener('input', actualizar);
+        hasta.addEventListener('input', actualizar);
+        actualizar();
+      },
+      preConfirm: () => {
+        const popup = Swal.getPopup()!;
+        const horaDesde =
+          popup.querySelector<HTMLInputElement>('#swal-hora-desde')!.value || null;
+        const horaHasta =
+          popup.querySelector<HTMLInputElement>('#swal-hora-hasta')!.value || null;
+        const finalizaDiaSiguiente =
+          popup.querySelector<HTMLInputElement>('#swal-dia-siguiente')!.checked;
+        const error = this.validarHorarioEspecial(
+          horaDesde, horaHasta, finalizaDiaSiguiente
+        );
+        if (error) {
+          Swal.showValidationMessage(error);
+          return false;
+        }
+        if (this.licenciaDiaSiguiente(dia, item.personal, finalizaDiaSiguiente)) {
+          Swal.showValidationMessage('El personal se encuentra de licencia al día siguiente.');
+          return false;
+        }
+        const conflicto = this.conflictoHorario(
+          dia, item.personal, horaDesde, horaHasta, finalizaDiaSiguiente, null, item);
+        if (conflicto) {
+          Swal.showValidationMessage(conflicto);
+          return false;
+        }
+        return { horaDesde, horaHasta, finalizaDiaSiguiente };
+      },
+    });
+
+    if (!confirmacion.isConfirmed || !confirmacion.value ||
+        this.diaSeleccionado !== dia || !this.puedeEditar || !dia.asignaciones.includes(item)) return;
+
+    const nuevoHorario = confirmacion.value as {
+      horaDesde: string | null;
+      horaHasta: string | null;
+      finalizaDiaSiguiente: boolean;
+    };
+    item.horaDesde = nuevoHorario.horaDesde;
+    item.horaHasta = nuevoHorario.horaHasta;
+    item.finalizaDiaSiguiente = nuevoHorario.finalizaDiaSiguiente;
+    this.mostrarAvisosHorario(this.evaluarHorario(
+      dia, item.personal, item.horaDesde, item.horaHasta,
+      item.finalizaDiaSiguiente === true, null, item).avisos);
+  }
+
+  // ======================================================
+  // ASIGNACION INDIVIDUAL
+  // ======================================================
   agregarAsignacion(): void {
     const dia = this.diaSeleccionado;
+    if (!dia || !this.puedeEditar) return;
 
-    if (!dia || this.cargando || this.aplicandoMultiple) {
-      return;
-    }
-
-    const personal = this.personalDisponible.find(
-      (p) => p.idPersonal === this.personalSeleccionado,
-    );
-
+    const personal = this.personalDisponible.find(p => p.idPersonal === this.personalSeleccionado);
     if (!personal) {
       Swal.fire('Atención', 'Seleccione personal disponible.', 'warning');
-
       return;
     }
 
     const especial = this.turnoSeleccionado === 'ESPECIAL';
-
-    // ==================================================
-    // VALIDAR TURNO ANULADO O DIA INHABIL
-    // ==================================================
-
-    if (!especial && !this.puedeAsignarServicioRegular(dia)) {
+    if (!especial && !this.puedeAsignarHorario(dia, this.turnoSeleccionado as Turno)) {
       Swal.fire(
         'Atención',
-
-        dia.turnoAnulado
-          ? 'El turno está anulado. Solo se permiten servicios especiales.'
-          : 'El día inhábil no admite servicios habituales.',
-
-        'warning',
+        'El horario seleccionado no posee una rotación de grupo vigente.',
+        'warning'
       );
-
       return;
     }
 
     let horaDesde: string | null = null;
-
     let horaHasta: string | null = null;
-
+    let finalizaDiaSiguiente = false;
     let turno: Turno | null = null;
-
     let tipoServicio: AsignacionServicio['tipoServicio'];
-
-    // ==================================================
-    // SERVICIO ESPECIAL
-    // ==================================================
 
     if (especial) {
       if (!this.descripcionServicio.trim()) {
-        Swal.fire(
-          'Atención',
-          'Ingrese la descripción del servicio especial.',
-          'warning',
-        );
-
+        Swal.fire('Atención', 'Ingrese la descripción del servicio especial.', 'warning');
         return;
       }
 
-      const tieneHorario = !!this.horaDesdeEspecial || !!this.horaHastaEspecial;
+      horaDesde = this.horaDesdeEspecial || null;
+      horaHasta = this.horaHastaEspecial || null;
+      finalizaDiaSiguiente = this.finalizaDiaSiguienteEspecial;
 
-      if (
-        tieneHorario &&
-        (!this.horaDesdeEspecial ||
-          !this.horaHastaEspecial ||
-          this.horaHastaEspecial <= this.horaDesdeEspecial)
-      ) {
-        Swal.fire(
-          'Atención',
-          'Ingrese un horario especial válido dentro del mismo día.',
-          'warning',
-        );
+      const errorHorario = this.validarHorarioEspecial(
+        horaDesde, horaHasta, finalizaDiaSiguiente
+      );
 
+      if (errorHorario) {
+        Swal.fire('Atención', errorHorario, 'warning');
         return;
       }
 
       tipoServicio = 'ESPECIAL';
-
-      horaDesde = this.horaDesdeEspecial || null;
-
-      horaHasta = this.horaHastaEspecial || null;
-    }
-
-    // ==================================================
-    // SERVICIO HABITUAL O TURNO
-    // ==================================================
-    else {
+    } else {
       turno = this.turnoSeleccionado as Turno;
-
       const horario = this.obtenerHorario(dia, turno);
-
       if (!horario) {
-        Swal.fire(
-          'Atención',
-          'No existe un horario válido para este turno.',
-          'warning',
-        );
-
+        Swal.fire('Atención', 'No existe un horario válido para este turno.', 'warning');
         return;
       }
-
-      tipoServicio = dia.tipoDia === 'TURNO' ? 'TURNO' : 'HABITUAL';
-
+      tipoServicio = this.modalidadHorario(dia, turno) === 'TURNO' ? 'TURNO' : 'HABITUAL';
       horaDesde = horario.horaDesde;
-
       horaHasta = horario.horaHasta;
     }
 
-    // ==================================================
-    // VALIDAR REEMPLAZO
-    // ==================================================
+    if (this.licenciaDiaSiguiente(dia, personal.idPersonal, finalizaDiaSiguiente)) {
+      Swal.fire('Atención', 'El personal se encuentra de licencia al día siguiente.', 'warning');
+      return;
+    }
+
+    const revision = this.evaluarHorario(
+      dia, personal.idPersonal, horaDesde, horaHasta, finalizaDiaSiguiente, turno);
+    if (revision.error) {
+      Swal.fire('Atención', revision.error, 'warning');
+      return;
+    }
 
     let reemplazado: number | null = null;
-
     if (tipoServicio === 'TURNO' && this.personalReemplazado !== null) {
-      if (
-        !this.posiblesReemplazados.some(
-          (p) => p.idPersonal === this.personalReemplazado,
-        )
-      ) {
-        Swal.fire(
-          'Atención',
-          'El personal a reemplazar no es válido.',
-          'warning',
-        );
-
+      if (!this.posiblesReemplazados.some(p => p.idPersonal === this.personalReemplazado)) {
+        Swal.fire('Atención', 'El personal a reemplazar no es válido.', 'warning');
         return;
       }
-
       reemplazado = this.personalReemplazado;
     }
 
-    // ==================================================
-    // AGREGAR ASIGNACION
-    // ==================================================
+    const avisosReemplazo = reemplazado !== null
+      ? this.evaluarHorario(dia, reemplazado, horaDesde, horaHasta,
+          finalizaDiaSiguiente, turno).avisos : [];
 
     dia.asignaciones.push({
       personal: personal.idPersonal,
-
       nombrePersonal: personal.nombre,
-
       apellidoPersonal: personal.apellido,
-
       jerarquiaPersonal: personal.jerarquia,
-
       plazaPersonal: personal.plaza,
-
       tipoServicio,
-
       turno,
-
       horaDesde,
-
       horaHasta,
-
+      finalizaDiaSiguiente,
       descripcion: especial ? this.descripcionServicio.trim() : null,
-
       esReemplazo: reemplazado !== null,
-
       personalReemplazado: reemplazado,
-
       observaciones: this.observaciones.trim() || null,
     });
 
     this.limpiarFormulario();
+    this.mostrarAvisosHorario([...revision.avisos, ...avisosReemplazo]);
   }
-
-  // ======================================================
-  // ASIGNACIONES POR TURNO
-  // ======================================================
 
   asignacionesPorTurno(turno: TurnoEdicion): AsignacionServicio[] {
     const asignaciones = this.diaSeleccionado?.asignaciones || [];
-
-    if (
-      turno !== 'ESPECIAL' &&
-      !this.puedeAsignarServicioRegular(this.diaSeleccionado)
-    ) {
-      return [];
-    }
-
-    return asignaciones.filter((item) =>
-      turno === 'ESPECIAL'
-        ? item.tipoServicio === 'ESPECIAL'
-        : item.turno === turno,
+    return asignaciones.filter(item =>
+      turno === 'ESPECIAL' ? item.tipoServicio === 'ESPECIAL' : item.turno === turno
     );
   }
-
-  // ======================================================
-  // INTERCAMBIAR MAÑANA / TARDE
-  // ======================================================
 
   cambiarHorario(item: AsignacionServicio): void {
     const dia = this.diaSeleccionado;
-
-    if (
-      !dia ||
-      !this.puedeAsignarServicioRegular(dia) ||
-      item.tipoServicio === 'ESPECIAL' ||
-      !item.turno
-    ) {
-      return;
-    }
-
+    if (!dia || !this.puedeEditar || !dia.asignaciones.includes(item) ||
+        item.tipoServicio === 'ESPECIAL' || !item.turno) return;
     const nuevoTurno: Turno = item.turno === 'MANANA' ? 'TARDE' : 'MANANA';
-
     const horario = this.obtenerHorario(dia, nuevoTurno);
-
     if (!horario) {
-      Swal.fire(
-        'Atención',
-        'No se encuentra configurado el nuevo horario.',
-        'warning',
-      );
-
+      Swal.fire('Atención', 'No se encuentra habilitado o configurado el nuevo horario.', 'warning');
       return;
     }
-
+    const nuevoTipo = this.modalidadHorario(dia, nuevoTurno) === 'TURNO' ? 'TURNO' : 'HABITUAL';
+    if (item.esReemplazo && nuevoTipo === 'HABITUAL') {
+      Swal.fire('Atención', 'Quite el reemplazo y cargue una asignación habitual en el nuevo horario.', 'warning');
+      return;
+    }
+    const conflicto = this.conflictoHorario(
+      dia, item.personal, horario.horaDesde, horario.horaHasta, false, nuevoTurno, item);
+    const conflictoReemplazo = item.personalReemplazado !== null && item.personalReemplazado !== undefined
+      ? this.conflictoHorario(dia, item.personalReemplazado,
+          horario.horaDesde, horario.horaHasta, false, nuevoTurno, item)
+      : null;
+    if (conflicto || conflictoReemplazo) {
+      Swal.fire('Atención', conflicto || conflictoReemplazo || '', 'warning');
+      return;
+    }
     item.turno = nuevoTurno;
-
+    item.tipoServicio = nuevoTipo;
     item.horaDesde = horario.horaDesde;
-
     item.horaHasta = horario.horaHasta;
+    item.finalizaDiaSiguiente = false;
+    const revision = this.evaluarHorario(dia, item.personal, item.horaDesde,
+      item.horaHasta, false, nuevoTurno, item);
+    const avisosReemplazo = item.personalReemplazado != null
+      ? this.evaluarHorario(dia, item.personalReemplazado, item.horaDesde,
+        item.horaHasta, false, nuevoTurno, item).avisos : [];
+    this.mostrarAvisosHorario([...revision.avisos, ...avisosReemplazo]);
   }
-
-  // ======================================================
-  // QUITAR ASIGNACION
-  // ======================================================
 
   async quitarAsignacion(item: AsignacionServicio): Promise<void> {
     const dia = this.diaSeleccionado;
-
-    if (!dia) {
-      return;
-    }
-
+    if (!dia || !this.puedeEditar || !dia.asignaciones.includes(item)) return;
     const confirmacion = await Swal.fire({
       title: '¿Quitar asignación?',
-
       text: item.apellidoPersonal + ', ' + item.nombrePersonal,
-
       icon: 'question',
-
       showCancelButton: true,
-
       confirmButtonText: 'Quitar',
-
       cancelButtonText: 'Cancelar',
-
       confirmButtonColor: '#dc3545',
     });
-
-    if (!confirmacion.isConfirmed) {
-      return;
-    }
-
-    dia.asignaciones = dia.asignaciones.filter(
-      (a) => a.personal !== item.personal,
-    );
+    if (!confirmacion.isConfirmed || !this.puedeEditar ||
+        this.diaSeleccionado !== dia || !dia.asignaciones.includes(item)) return;
+    // Quitar exclusivamente la asignación elegida, no las demás del día.
+    dia.asignaciones = dia.asignaciones.filter(a => a !== item);
   }
 
   nombreCompleto(idPersonal: number | null): string {
-    const p = this.semana?.personal.find(
-      (persona) => persona.idPersonal === idPersonal,
-    );
-
-    return p ? p.apellido + ', ' + p.nombre : '-';
+    if (idPersonal == null) return '-';
+    const p = this.semana?.personal.find(persona => persona.idPersonal === idPersonal);
+    if (p) return p.apellido + ', ' + p.nombre;
+    for (const dia of this.dias) {
+      const guardado = dia.asignaciones.find(a => a.personal === idPersonal);
+      if (guardado) return guardado.apellidoPersonal + ', ' + guardado.nombrePersonal;
+    }
+    return 'Personal N.º ' + idPersonal;
   }
-
-  // ======================================================
-  // LIMPIAR FORMULARIO
-  // ======================================================
 
   limpiarFormulario(): void {
     this.personalSeleccionado = null;
-
     this.turnoSeleccionado =
-      this.diaSeleccionado &&
-      !this.puedeAsignarServicioRegular(this.diaSeleccionado)
-        ? 'ESPECIAL'
-        : 'MANANA';
-
+      this.puedeAsignarHorario(this.diaSeleccionado, 'MANANA') ? 'MANANA' :
+      this.puedeAsignarHorario(this.diaSeleccionado, 'TARDE') ? 'TARDE' : 'ESPECIAL';
     this.descripcionServicio = '';
-
     this.horaDesdeEspecial = '';
-
     this.horaHastaEspecial = '';
-
+    this.finalizaDiaSiguienteEspecial = false;
     this.personalReemplazado = null;
-
     this.observaciones = '';
   }
 
   // ======================================================
   // ASIGNACION MULTIPLE
   // ======================================================
-
   toggleAsignacionMultiple(): void {
-    if (this.cargando || this.aplicandoMultiple) {
-      return;
-    }
-
+    if (!this.puedeEditar) return;
     this.mostrarAsignacionMultiple = !this.mostrarAsignacionMultiple;
-
     if (this.mostrarAsignacionMultiple && this.diasMultiple.length === 0) {
       this.seleccionarDiasLaborables();
     }
   }
 
-  // EXCLUIR TURNOS ANULADOS DE LA ASIGNACION MULTIPLE
+  get diasLaborablesMultiple(): DiaServicioPorHorario[] {
+    return this.dias.filter(dia => this.esDiaLaborable(dia));
+  }
 
-  get diasLaborablesMultiple(): DiaServicioEdicion[] {
-    return this.dias.filter((dia) => this.esDiaLaborable(dia));
+  get diasDisponiblesMultiple(): DiaServicioPorHorario[] {
+    return this.dias.filter(dia => this.puedeAsignarMultiple(dia));
   }
 
   seleccionarPersonalMultiple(idPersonal: number, seleccionado: boolean): void {
+    if (!this.puedeEditar) return;
     if (seleccionado) {
-      if (!this.personalMultiple.includes(idPersonal)) {
-        this.personalMultiple.push(idPersonal);
-      }
+      if (!this.personalMultiple.includes(idPersonal)) this.personalMultiple.push(idPersonal);
     } else {
-      this.personalMultiple = this.personalMultiple.filter(
-        (id) => id !== idPersonal,
-      );
+      this.personalMultiple = this.personalMultiple.filter(id => id !== idPersonal);
     }
   }
 
@@ -800,39 +1576,28 @@ export class AbmServiciosDtiComponent implements OnInit {
   }
 
   seleccionarTodoPersonal(): void {
-    this.personalMultiple =
-      this.semana?.personal.map((p) => p.idPersonal) || [];
+    if (!this.puedeEditar) return;
+    this.personalMultiple = this.semana?.personal.map(p => p.idPersonal) || [];
   }
 
   quitarTodoPersonal(): void {
+    if (!this.puedeEditar) return;
     this.personalMultiple = [];
   }
 
   seleccionarDiasLaborables(): void {
-    this.diasMultiple = this.diasLaborablesMultiple.map((dia) =>
-      this.fechaISO(dia.fecha),
-    );
+    if (!this.puedeEditar) return;
+    this.diasMultiple = this.diasLaborablesMultiple.map(dia => this.fechaISO(dia.fecha));
   }
 
   seleccionarDiaMultiple(fecha: string, seleccionado: boolean): void {
+    if (!this.puedeEditar) return;
     const normalizada = this.fechaISO(fecha);
-
     if (seleccionado) {
-      if (
-        !this.diasLaborablesMultiple.some(
-          (d) => this.fechaISO(d.fecha) === normalizada,
-        )
-      ) {
-        return;
-      }
-
-      if (!this.diasMultiple.includes(normalizada)) {
-        this.diasMultiple.push(normalizada);
-      }
+      if (!this.diasDisponiblesMultiple.some(d => this.fechaISO(d.fecha) === normalizada)) return;
+      if (!this.diasMultiple.includes(normalizada)) this.diasMultiple.push(normalizada);
     } else {
-      this.diasMultiple = this.diasMultiple.filter(
-        (dia) => dia !== normalizada,
-      );
+      this.diasMultiple = this.diasMultiple.filter(dia => dia !== normalizada);
     }
   }
 
@@ -841,100 +1606,70 @@ export class AbmServiciosDtiComponent implements OnInit {
   }
 
   quitarTodosDias(): void {
+    if (!this.puedeEditar) return;
     this.diasMultiple = [];
   }
 
-  // ======================================================
-  // RESUMEN DE ASIGNACION MULTIPLE
-  // ======================================================
-
   get resumenAsignacionMultiple(): ResumenMultiple {
-    const resultado: ResumenMultiple = {
-      total: 0,
+    const resultado: ResumenMultiple = { total: 0, pendientes: [], omitidos: [], avisos: [] };
+    if (!this.semana) return resultado;
 
-      pendientes: [],
-
-      omitidos: [],
-    };
-
-    if (!this.semana) {
-      return resultado;
-    }
-
-    const diasSeleccionados = this.diasLaborablesMultiple.filter((d) =>
-      this.diasMultiple.includes(this.fechaISO(d.fecha)),
+    const diasSeleccionados = this.diasDisponiblesMultiple.filter(
+      d => this.diasMultiple.includes(this.fechaISO(d.fecha))
     );
-
-    const personas = this.semana.personal.filter((p) =>
-      this.personalMultiple.includes(p.idPersonal),
-    );
+    const personas = this.semana.personal.filter(p => this.personalMultiple.includes(p.idPersonal));
 
     for (const dia of diasSeleccionados) {
       const horario = this.obtenerHorario(dia, this.turnoMultiple);
-
       for (const persona of personas) {
         resultado.total++;
-
         let motivo: string | null = null;
 
         if (dia.personalConLicencia.includes(persona.idPersonal)) {
           motivo = 'Personal de licencia';
         } else if (!dia.personalDisponible.includes(persona.idPersonal)) {
           motivo = 'Personal no disponible';
-        } else if (
-          dia.asignaciones.some((a) => a.personal === persona.idPersonal)
-        ) {
-          motivo = 'Ya posee un servicio asignado';
-        } else if (
-          dia.asignaciones.some(
-            (a) => a.personalReemplazado === persona.idPersonal,
-          )
-        ) {
-          motivo = 'Personal registrado como reemplazado';
         } else if (!horario) {
           motivo = 'Horario no configurado o inválido';
+        } else {
+          const revision = this.evaluarHorario(
+            dia, persona.idPersonal, horario.horaDesde, horario.horaHasta,
+            false, this.turnoMultiple);
+          motivo = revision.error;
+          if (!motivo && revision.avisos.length) {
+            resultado.avisos.push({
+              fecha: dia.fecha,
+              personal: persona.apellido + ', ' + persona.nombre,
+              motivo: revision.avisos.join(' ')
+            });
+          }
         }
 
         if (motivo || !horario) {
           resultado.omitidos.push({
             fecha: dia.fecha,
-
             personal: persona.apellido + ', ' + persona.nombre,
-
             motivo: motivo || 'Horario no disponible',
           });
-
           continue;
         }
 
         resultado.pendientes.push({
           dia,
-
           asignacion: {
             personal: persona.idPersonal,
-
             nombrePersonal: persona.nombre,
-
             apellidoPersonal: persona.apellido,
-
             jerarquiaPersonal: persona.jerarquia,
-
             plazaPersonal: persona.plaza,
-
             tipoServicio: 'HABITUAL',
-
             turno: this.turnoMultiple,
-
             horaDesde: horario.horaDesde,
-
             horaHasta: horario.horaHasta,
-
+            finalizaDiaSiguiente: false,
             descripcion: null,
-
             esReemplazo: false,
-
             personalReemplazado: null,
-
             observaciones: this.observacionesMultiple.trim() || null,
           },
         });
@@ -944,77 +1679,50 @@ export class AbmServiciosDtiComponent implements OnInit {
     return resultado;
   }
 
-  // ======================================================
-  // APLICAR ASIGNACION MULTIPLE
-  // ======================================================
-
   async aplicarAsignacionMultiple(): Promise<void> {
-    if (this.cargando || this.aplicandoMultiple) {
-      return;
-    }
-
+    if (!this.puedeEditar) return;
     this.aplicandoMultiple = true;
 
     try {
       const resumen = this.resumenAsignacionMultiple;
-
       if (!resumen.pendientes.length) {
-        Swal.fire(
-          'Atención',
-          'No existen asignaciones válidas para aplicar.',
-          'warning',
-        );
-
+        Swal.fire('Atención', 'No existen asignaciones válidas para aplicar.', 'warning');
         return;
       }
 
       const clave = (r: ResumenMultiple): string =>
         JSON.stringify({
-          pendientes: r.pendientes.map((i) => ({
+          pendientes: r.pendientes.map(i => ({
             fecha: this.fechaISO(i.dia.fecha),
-
             asignacion: i.asignacion,
           })),
-
           omitidos: r.omitidos,
+          avisos: r.avisos,
         });
 
       const clavePrevia = clave(resumen);
+      const cantidadInhabiles = resumen.pendientes.filter(i =>
+        this.modalidadHorario(i.dia, this.turnoMultiple) === 'INHABIL'
+      ).length;
 
       const confirmacion = await Swal.fire({
         title: '¿Aplicar asignación múltiple?',
-
-        text:
-          'Se agregarán ' +
-          resumen.pendientes.length +
-          ' asignaciones y se omitirán ' +
-          resumen.omitidos.length +
-          '.',
-
-        icon: 'question',
-
+        text: 'Se agregarán ' + resumen.pendientes.length +
+          ' asignaciones y se omitirán ' + resumen.omitidos.length + '.' +
+          (cantidadInhabiles ? ' Incluye ' + cantidadInhabiles +
+            ' asignación(es) en horarios inhábiles. El día conservará su modalidad.' : '') +
+          (resumen.avisos.length ? ' Hay ' + resumen.avisos.length + ' asignaciones con posible superposición. Revise las advertencias.' : ''),
+        icon: resumen.avisos.length || cantidadInhabiles ? 'warning' : 'question',
         showCancelButton: true,
-
         confirmButtonText: 'Aplicar asignaciones',
-
         cancelButtonText: 'Cancelar',
-
         confirmButtonColor: '#198754',
       });
-
-      if (!confirmacion.isConfirmed) {
-        return;
-      }
+      if (!confirmacion.isConfirmed) return;
 
       const actualizado = this.resumenAsignacionMultiple;
-
       if (clave(actualizado) !== clavePrevia) {
-        Swal.fire(
-          'Atención',
-          'Las asignaciones cambiaron. Revise el resumen y vuelva a confirmar.',
-          'warning',
-        );
-
+        Swal.fire('Atención', 'Las asignaciones cambiaron. Revise el resumen y vuelva a confirmar.', 'warning');
         return;
       }
 
@@ -1023,21 +1731,15 @@ export class AbmServiciosDtiComponent implements OnInit {
       }
 
       this.personalMultiple = [];
-
       this.observacionesMultiple = '';
-
       this.limpiarFormulario();
 
       await Swal.fire(
         'Asignaciones realizadas',
-
-        'Se agregaron ' +
-          actualizado.pendientes.length +
-          ' asignaciones y se omitieron ' +
-          actualizado.omitidos.length +
-          '.',
-
-        'success',
+        'Se agregaron ' + actualizado.pendientes.length +
+          ' asignaciones y se omitieron ' + actualizado.omitidos.length + '.' +
+        (actualizado.avisos.length ? ' Se conservaron las advertencias de posibles superposiciones.' : ''),
+        actualizado.avisos.length ? 'warning' : 'success'
       );
     } finally {
       this.aplicandoMultiple = false;
@@ -1046,94 +1748,76 @@ export class AbmServiciosDtiComponent implements OnInit {
 
   reiniciarAsignacionMultiple(): void {
     this.personalMultiple = [];
-
     this.diasMultiple = [];
-
     this.turnoMultiple = 'MANANA';
-
     this.observacionesMultiple = '';
-
     this.mostrarAsignacionMultiple = false;
   }
 
   // ======================================================
   // INDICADORES
   // ======================================================
-
   get totalAsignaciones(): number {
     return this.dias.reduce((total, d) => total + d.asignaciones.length, 0);
   }
 
   get totalDiasTurno(): number {
-    return this.dias.filter((d) => d.tipoDia === 'TURNO' && !d.turnoAnulado)
-      .length;
+    return this.dias.filter(d => this.tieneHorarioTurno(d) && !d.turnoAnulado).length;
   }
 
   get totalDiasTurnoAnulado(): number {
-    return this.dias.filter((d) => d.turnoAnulado === true).length;
+    return this.dias.filter(d => d.turnoAnulado === true).length;
   }
 
   get totalPersonalConLicencia(): number {
     const ids = new Set<number>();
-
-    this.dias.forEach((d) =>
-      d.personalConLicencia.forEach((id) => ids.add(id)),
-    );
-
+    this.dias.forEach(d => d.personalConLicencia.forEach(id => ids.add(id)));
     return ids.size;
   }
 
   // ======================================================
   // CAMBIOS SIN GUARDAR
   // ======================================================
-
   get cambiosPendientes(): boolean {
-    return this.dias.some(
-      (d) => d.asignaciones.length > 0 || d.tipoDia !== d.tipoDiaOriginal,
-    );
+    return !!this.semana && !this.soloLectura &&
+      this.huellaSolicitud(this.armarSolicitud()) !== this.huellaGuardada;
+  }
+
+  @HostListener('window:beforeunload', ['$event'])
+  antesDeSalir(event: BeforeUnloadEvent): void {
+    if (this.cambiosPendientes || this.guardando || this.faseConfirmacion !== null) {
+      event.preventDefault();
+      event.returnValue = '';
+    }
   }
 
   private async confirmarCambiosPendientes(): Promise<boolean> {
-    if (!this.cambiosPendientes) {
-      return true;
-    }
-
+    if (!this.cambiosPendientes) return true;
     const confirmacion = await Swal.fire({
       title: 'Cambios sin guardar',
-
-      text: 'Si continúa, perderá las asignaciones realizadas en esta semana.',
-
+      text: 'Si continúa, perderá los cambios no guardados. El borrador almacenado anteriormente se conservará.',
       icon: 'warning',
-
       showCancelButton: true,
-
-      confirmButtonText: 'Continuar',
-
+      confirmButtonText: 'Descartar cambios',
       cancelButtonText: 'Cancelar',
     });
-
     return confirmacion.isConfirmed;
   }
 
   // ======================================================
-  // FECHAS SIN DESPLAZAMIENTO DE ZONA HORARIA
+  // FECHAS (SIN DESPLAZAMIENTO DE ZONA HORARIA)
   // ======================================================
-
   private fechaLocalActual(): string {
     const fecha = new Date();
-
     return [
       fecha.getFullYear(),
-
       String(fecha.getMonth() + 1).padStart(2, '0'),
-
       String(fecha.getDate()).padStart(2, '0'),
     ].join('-');
   }
 
   private obtenerLunesActual(): string {
     const fecha = new Date();
-
     return this.sumarDias(this.fechaLocalActual(), -((fecha.getDay() + 6) % 7));
   }
 
@@ -1143,13 +1827,8 @@ export class AbmServiciosDtiComponent implements OnInit {
 
   sumarDias(fecha: string, cantidad: number): string {
     const date = new Date(this.fechaISO(fecha) + 'T00:00:00Z');
-
-    if (isNaN(date.getTime())) {
-      return '';
-    }
-
+    if (isNaN(date.getTime())) return '';
     date.setUTCDate(date.getUTCDate() + cantidad);
-
     return date.toISOString().substring(0, 10);
   }
 
@@ -1159,22 +1838,11 @@ export class AbmServiciosDtiComponent implements OnInit {
 
   fechaTexto(fecha: string): string {
     const partes = this.fechaISO(fecha).split('-');
-
-    return partes.length === 3
-      ? partes[2] + '/' + partes[1] + '/' + partes[0]
-      : '-';
+    return partes.length === 3 ? partes[2] + '/' + partes[1] + '/' + partes[0] : '-';
   }
 
-  // ======================================================
-  // VOLVER AL PANEL
-  // ======================================================
-
   async back(): Promise<void> {
-    if (
-      !this.cargando &&
-      !this.aplicandoMultiple &&
-      (await this.confirmarCambiosPendientes())
-    ) {
+    if (!this.ocupado && await this.confirmarCambiosPendientes()) {
       this.router.navigate(['/pages/panel_personal']);
     }
   }

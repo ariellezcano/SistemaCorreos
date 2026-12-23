@@ -1,5 +1,4 @@
 <div class="container-fluid my-4 px-lg-5">
-
   <!-- ENCABEZADO -->
 
   <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
@@ -23,11 +22,9 @@
   <!-- RESUMEN -->
 
   <div class="row g-3 mb-4">
-
     <div class="col-md-4">
       <div class="card resumen-card h-100">
         <div class="card-body">
-
           <div class="resumen-icon bg-primary">
             <i class="bi bi-people-fill"></i>
           </div>
@@ -37,7 +34,6 @@
           <h3 class="fw-bold mb-0">
             {{ grupos.length }}
           </h3>
-
         </div>
       </div>
     </div>
@@ -45,14 +41,11 @@
     <div class="col-md-4">
       <div class="card resumen-card h-100">
         <div class="card-body">
-
           <div class="resumen-icon bg-success">
             <i class="bi bi-calendar-check"></i>
           </div>
 
-          <span class="text-muted">
-            Última rotación programada
-          </span>
+          <span class="text-muted">Última rotación programada</span>
 
           <h5 class="fw-bold mb-1">
             {{
@@ -71,7 +64,6 @@
           <div class="mt-2" *ngIf="ultimaRotacion?.anulada">
             <span class="badge bg-danger">Anulada</span>
           </div>
-
         </div>
       </div>
     </div>
@@ -79,7 +71,6 @@
     <div class="col-md-4">
       <div class="card resumen-card h-100">
         <div class="card-body">
-
           <div class="resumen-icon bg-info">
             <i class="bi bi-arrow-repeat"></i>
           </div>
@@ -89,17 +80,14 @@
           <h5 class="fw-bold mb-0">
             {{ fechaTexto(item.fechaDesde) }}
           </h5>
-
         </div>
       </div>
     </div>
-
   </div>
 
   <!-- CONFIGURACION -->
 
   <div class="card shadow-sm border-0 rounded-4 mb-4">
-
     <div class="card-header cabecera-principal">
       <h5 class="mb-0">
         <i class="bi bi-gear-fill me-2"></i>
@@ -108,7 +96,6 @@
     </div>
 
     <div class="card-body p-4">
-
       <div
         class="alert alert-warning"
         *ngIf="contextoCargado && grupos.length === 0"
@@ -117,16 +104,12 @@
       </div>
 
       <fieldset [disabled]="cargando || !contextoCargado">
-
         <div class="row g-3">
 
           <!-- FECHA DESDE -->
 
           <div class="col-md-4">
-
-            <label class="form-label fw-semibold">
-              Fecha desde
-            </label>
+            <label class="form-label fw-semibold">Fecha desde</label>
 
             <input
               type="date"
@@ -142,13 +125,11 @@
             >
               La programación debe comenzar un lunes.
             </small>
-
           </div>
 
-          <!-- CANTIDAD DE SEMANAS -->
+          <!-- SEMANAS -->
 
           <div class="col-md-4">
-
             <label class="form-label fw-semibold">
               Cantidad de semanas
             </label>
@@ -161,16 +142,12 @@
               [ngModel]="cantidadSemanas"
               (ngModelChange)="cambiarCantidadSemanas($event)"
             />
-
           </div>
 
           <!-- FECHA HASTA -->
 
           <div class="col-md-4">
-
-            <label class="form-label fw-semibold">
-              Fecha hasta
-            </label>
+            <label class="form-label fw-semibold">Fecha hasta</label>
 
             <input
               type="date"
@@ -178,13 +155,11 @@
               [value]="fechaHastaCalculada"
               readonly
             />
-
           </div>
 
           <!-- GRUPO INICIAL -->
 
           <div class="col-md-6" *ngIf="!ultimaRotacion">
-
             <label class="form-label fw-semibold">
               Grupo que inicia la rotación
             </label>
@@ -194,7 +169,6 @@
               [ngModel]="item.grupoInicial"
               (ngModelChange)="cambiarGrupoInicial($event)"
             >
-
               <option [ngValue]="null">
                 Seleccione un grupo
               </option>
@@ -205,28 +179,22 @@
               >
                 {{ grupo.nombre }} - Orden {{ grupo.orden }}
               </option>
-
             </select>
-
           </div>
 
           <div class="col-12" *ngIf="ultimaRotacion">
-
             <div class="alert alert-info mb-0">
               <i class="bi bi-info-circle-fill me-2"></i>
 
-              El sistema continuará automáticamente la secuencia de
-              grupos desde la última rotación registrada.
+              El sistema continuará automáticamente la secuencia
+              de grupos desde la última rotación registrada.
             </div>
-
           </div>
 
           <!-- AGRUPAR FERIADOS -->
 
           <div class="col-12 mt-4">
-
             <div class="form-check form-switch">
-
               <input
                 class="form-check-input"
                 type="checkbox"
@@ -241,14 +209,12 @@
               >
                 Agrupar feriados consecutivos
               </label>
-
             </div>
 
             <small class="text-muted">
               Los feriados consecutivos podrán cubrirse con
               un mismo grupo o separarse manualmente.
             </small>
-
           </div>
 
           <!-- SEPARAR FERIADOS -->
@@ -257,9 +223,7 @@
             class="col-12"
             *ngIf="item.agruparFeriados && feriadosSeparables.length"
           >
-
             <div class="feriados-panel">
-
               <h6 class="fw-bold">
                 <i class="bi bi-calendar-event me-2"></i>
                 Separar feriados consecutivos
@@ -269,7 +233,6 @@
                 class="form-check mt-2"
                 *ngFor="let fecha of feriadosSeparables"
               >
-
                 <input
                   class="form-check-input"
                   type="checkbox"
@@ -282,28 +245,23 @@
                   class="form-check-label"
                   [for]="'feriado-' + fecha"
                 >
-                  Iniciar otro bloque el {{ fechaTexto(fecha) }}
+                  Iniciar otro bloque el
+                  {{ fechaTexto(fecha) }}
                 </label>
-
               </div>
 
               <small class="text-muted d-block mt-2">
                 Después de modificar los feriados, vuelva a
                 previsualizar la programación.
               </small>
-
             </div>
-
           </div>
-
         </div>
-
       </fieldset>
 
       <!-- BOTONES -->
 
       <div class="d-flex flex-wrap justify-content-end gap-2 mt-4">
-
         <button
           type="button"
           class="btn btn-outline-secondary"
@@ -323,11 +281,8 @@
           <i class="bi bi-eye-fill me-2"></i>
           Previsualizar rotación
         </button>
-
       </div>
-
     </div>
-
   </div>
 
   <!-- PREVISUALIZACION -->
@@ -336,61 +291,44 @@
     class="card shadow-sm border-0 rounded-4 mb-4"
     *ngIf="previsualizacion as preview"
   >
-
     <div class="card-header bg-primary text-white py-3">
-
       <h5 class="mb-0">
         <i class="bi bi-eye-fill me-2"></i>
         Vista previa de la programación
       </h5>
-
     </div>
 
     <div class="card-body">
-
       <div class="row g-3 mb-4">
-
         <div class="col-md-4">
           <div class="indicador">
-
             <small>Bloques de turno</small>
 
             <h3>{{ preview.totalBloques }}</h3>
-
           </div>
         </div>
 
         <div class="col-md-4">
           <div class="indicador">
-
             <small>Días de turno</small>
 
             <h3>{{ preview.totalDiasTurno }}</h3>
-
           </div>
         </div>
 
         <div class="col-md-4">
           <div class="indicador">
-
             <small>Próximo grupo en la secuencia</small>
 
             <h5>{{ preview.nombreProximoGrupo }}</h5>
-
           </div>
         </div>
-
       </div>
 
       <div class="alert alert-warning">
-
         <i class="bi bi-exclamation-circle-fill me-2"></i>
-
         Esta programación todavía no se encuentra guardada.
-
       </div>
-
-      <!-- SIN BOTONES DE ADMINISTRACION EN LA VISTA PREVIA -->
 
       <ng-container
         *ngTemplateOutlet="
@@ -403,7 +341,6 @@
       ></ng-container>
 
       <div class="text-end mt-4" *ngIf="puedeGuardar()">
-
         <button
           class="btn btn-success px-4"
           [disabled]="cargando || !solicitudPrevisualizada"
@@ -412,32 +349,355 @@
           <i class="bi bi-check-circle-fill me-2"></i>
           Confirmar y guardar rotación
         </button>
+      </div>
+    </div>
+  </div>
 
+  <!-- AGREGAR BLOQUE EXCEPCIONAL -->
+
+  <div class="d-flex justify-content-end mb-3" *ngIf="puedeGuardar()">
+    <button
+      type="button"
+      class="btn btn-outline-primary"
+      [disabled]="cargando || gestionAbierta || !contextoCargado"
+      (click)="abrirBloqueExcepcional()"
+    >
+      <i class="bi bi-calendar2-plus me-2"></i>
+      Agregar bloque excepcional
+    </button>
+  </div>
+
+  <!-- FORMULARIO DE REPROGRAMACION -->
+
+  <ng-container *ngIf="puedeGuardar() && reprogramacionAbierta">
+    <div class="card shadow-sm border-0 rounded-4 mb-4">
+
+      <div class="card-header cabecera-principal d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <h5 class="mb-0">
+          <i class="bi bi-calendar2-plus me-2"></i>
+
+          {{
+            reprogramacion.agregarBloque
+              ? "Agregar bloque excepcional por directiva superior"
+              : "Adelantar turno por directiva superior"
+          }}
+        </h5>
+
+        <button
+          type="button"
+          class="btn btn-light btn-sm"
+          [disabled]="cargando"
+          (click)="cerrarReprogramacion()"
+        >
+          Cerrar
+        </button>
       </div>
 
-    </div>
+      <div id="reprogramacion-fechas" class="card-body p-4">
 
-  </div>
+        <div
+          class="alert alert-info"
+          *ngIf="reprogramacion.agregarBloque"
+        >
+          El bloque nuevo consumirá una sola posición, aunque
+          abarque varios días. Se seleccionará automáticamente
+          el grupo siguiente y se recalcularán los posteriores
+          sin cambiar sus fechas. Genere primero el fin de semana
+          habitual.
+        </div>
+
+        <div
+          class="alert alert-info"
+          *ngIf="!reprogramacion.agregarBloque"
+        >
+          El grupo original se mantiene. El nuevo turno ocupará
+          su posición y las fechas originales quedarán anuladas,
+          sin consumir otra posición.
+        </div>
+
+        <!-- ROTACION ORIGINAL -->
+
+        <div class="row g-3 mb-3" *ngIf="origenAdelantar as origen">
+          <div class="col-md-6">
+            <label class="form-label fw-semibold">
+              Turno original
+            </label>
+
+            <div class="border rounded p-2">
+              {{ fechaTexto(origen.fechaDesde) }}
+              al
+              {{ fechaTexto(origen.fechaHasta) }}
+
+              <span
+                class="badge bg-danger ms-2"
+                *ngIf="origen.anulada"
+              >
+                Anulado
+              </span>
+            </div>
+          </div>
+
+          <div class="col-md-6">
+            <label class="form-label fw-semibold">
+              Grupo designado (no modificable)
+            </label>
+
+            <div class="border rounded p-2 fw-bold text-primary">
+              {{ origen.nombreGrupo }}
+            </div>
+          </div>
+        </div>
+
+        <fieldset [disabled]="cargando || !contextoCargado">
+          <div class="row g-3">
+
+            <!-- NUEVA FECHA DESDE -->
+
+            <div class="col-md-6">
+              <label
+                for="reprog-desde"
+                class="form-label fw-semibold"
+              >
+                Nueva fecha desde
+              </label>
+
+              <input
+                id="reprog-desde"
+                type="date"
+                class="form-control"
+                [attr.max]="
+                  reprogramacion.agregarBloque
+                    ? (ultimaRotacion
+                        ? fechaISO(ultimaRotacion.fechaHasta)
+                        : null)
+                    : (origenAdelantar
+                        ? sumarDiasAdelantamiento(
+                            origenAdelantar.fechaDesde
+                          )
+                        : null)
+                "
+                [ngModel]="reprogramacion.fechaDesde"
+                (ngModelChange)="
+                  reprogramacion.fechaDesde = $event;
+                  invalidarReprogramacion()
+                "
+              />
+            </div>
+
+            <!-- NUEVA FECHA HASTA -->
+
+            <div class="col-md-6">
+              <label
+                for="reprog-hasta"
+                class="form-label fw-semibold"
+              >
+                Nueva fecha hasta
+              </label>
+
+              <input
+                id="reprog-hasta"
+                type="date"
+                class="form-control"
+                [min]="reprogramacion.fechaDesde"
+                [attr.max]="
+                  reprogramacion.agregarBloque
+                    ? (ultimaRotacion
+                        ? fechaISO(ultimaRotacion.fechaHasta)
+                        : null)
+                    : (origenAdelantar
+                        ? sumarDiasAdelantamiento(
+                            origenAdelantar.fechaDesde
+                          )
+                        : null)
+                "
+                [ngModel]="reprogramacion.fechaHasta"
+                (ngModelChange)="
+                  reprogramacion.fechaHasta = $event;
+                  invalidarReprogramacion()
+                "
+              />
+            </div>
+
+            <!-- MOTIVO -->
+
+            <div class="col-12">
+              <label
+                for="reprog-motivo"
+                class="form-label fw-semibold"
+              >
+                Motivo de la directiva *
+              </label>
+
+              <textarea
+                id="reprog-motivo"
+                class="form-control"
+                rows="3"
+                maxlength="500"
+                [ngModel]="reprogramacion.motivo"
+                (ngModelChange)="
+                  reprogramacion.motivo = $event;
+                  invalidarReprogramacion()
+                "
+                placeholder="Ingrese el motivo de la modificación"
+              ></textarea>
+            </div>
+
+            <div class="col-12 text-end">
+              <button
+                type="button"
+                class="btn btn-primary"
+                [disabled]="!reprogramacionValida || cargando"
+                (click)="previsualizarReprogramacion()"
+              >
+                <i class="bi bi-eye-fill me-2"></i>
+
+                {{
+                  reprogramacion.agregarBloque
+                    ? "Previsualizar bloque excepcional"
+                    : "Previsualizar adelantamiento"
+                }}
+              </button>
+            </div>
+          </div>
+        </fieldset>
+
+        <!-- VISTA PREVIA DE REPROGRAMACION -->
+
+        <ng-container *ngIf="vistaReprogramacion as preview">
+          <hr />
+
+          <div class="table-responsive">
+            <table class="table table-hover align-middle">
+              <thead class="table-light">
+                <tr>
+                  <th>Desde</th>
+                  <th>Hasta</th>
+                  <th>Grupo</th>
+                  <th>Resultado</th>
+                </tr>
+              </thead>
+
+              <tbody>
+                <tr>
+                  <td>
+                    {{ fechaTexto(preview.nueva.fechaDesde) }}
+                  </td>
+
+                  <td>
+                    {{ fechaTexto(preview.nueva.fechaHasta) }}
+                  </td>
+
+                  <td class="fw-bold text-primary">
+                    {{ preview.nueva.nombreGrupo }}
+                  </td>
+
+                  <td>
+                    <span class="badge bg-success">
+                      Nuevo turno - consume una posición
+                    </span>
+                  </td>
+                </tr>
+
+                <tr *ngIf="!reprogramacion.agregarBloque">
+                  <td>
+                    {{ fechaTexto(preview.origen.fechaDesde) }}
+                  </td>
+
+                  <td>
+                    {{ fechaTexto(preview.origen.fechaHasta) }}
+                  </td>
+
+                  <td>{{ preview.origen.nombreGrupo }}</td>
+
+                  <td>
+                    <span class="badge bg-danger">
+                      Original anulado - no consume
+                    </span>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="alert alert-info">
+            <strong>Grupo siguiente en la secuencia:</strong>
+            {{ preview.nombreGrupoSiguiente }}
+          </div>
+
+          <!-- CAMBIOS POSTERIORES -->
+
+          <ng-container *ngIf="preview.cambiosPosteriores.length > 0">
+            <div class="alert alert-warning">
+              {{
+                reprogramacion.agregarBloque
+                  ? "La nueva posición desplaza la secuencia. Se conservarán las fechas y se actualizarán los grupos posteriores siguientes."
+                  : "Se detectó una secuencia posterior irregular. Se corregirán los siguientes grupos si confirma."
+              }}
+            </div>
+
+            <div class="table-responsive">
+              <table class="table table-hover align-middle">
+                <thead class="table-light">
+                  <tr>
+                    <th>Fecha</th>
+                    <th>Grupo anterior</th>
+                    <th>Grupo correcto</th>
+                  </tr>
+                </thead>
+
+                <tbody>
+                  <tr *ngFor="let cambio of preview.cambiosPosteriores">
+                    <td>
+                      {{ fechaTexto(cambio.nueva.fechaDesde) }}
+                      al
+                      {{ fechaTexto(cambio.nueva.fechaHasta) }}
+                    </td>
+
+                    <td>{{ cambio.anterior.nombreGrupo }}</td>
+
+                    <td class="fw-bold text-primary">
+                      {{ cambio.nueva.nombreGrupo }}
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </ng-container>
+
+          <div class="text-end">
+            <button
+              type="button"
+              class="btn btn-success"
+              [disabled]="cargando || !solicitudReprogramacion"
+              (click)="confirmarReprogramacion()"
+            >
+              <i class="bi bi-check-circle-fill me-2"></i>
+
+              {{
+                reprogramacion.agregarBloque
+                  ? "Confirmar bloque excepcional"
+                  : "Confirmar adelantamiento"
+              }}
+            </button>
+          </div>
+        </ng-container>
+      </div>
+    </div>
+  </ng-container>
 
   <!-- ROTACIONES REGISTRADAS -->
 
   <div class="card shadow-sm border-0 rounded-4">
-
     <div class="card-header bg-dark text-white py-3">
-
       <h5 class="mb-0">
         <i class="bi bi-calendar-check-fill me-2"></i>
         Rotaciones registradas
       </h5>
-
     </div>
 
     <div class="card-body">
-
       <div class="row g-3 align-items-end mb-4">
-
         <div class="col-md-4">
-
           <label class="form-label fw-semibold">
             Fecha desde
           </label>
@@ -448,11 +708,9 @@
             [(ngModel)]="fechaConsultaDesde"
             [disabled]="cargando"
           />
-
         </div>
 
         <div class="col-md-4">
-
           <label class="form-label fw-semibold">
             Fecha hasta
           </label>
@@ -463,11 +721,9 @@
             [(ngModel)]="fechaConsultaHasta"
             [disabled]="cargando"
           />
-
         </div>
 
         <div class="col-md-4">
-
           <button
             class="btn btn-primary w-100"
             (click)="listar()"
@@ -476,12 +732,8 @@
             <i class="bi bi-search me-2"></i>
             Consultar
           </button>
-
         </div>
-
       </div>
-
-      <!-- CON BOTONES DE ADMINISTRACION -->
 
       <ng-container
         *ngTemplateOutlet="
@@ -492,32 +744,22 @@
           }
         "
       ></ng-container>
-
     </div>
 
     <div class="card-footer bg-white text-end text-muted">
       Registros mostrados: {{ items.length }}
     </div>
-
   </div>
 
-  <!-- =====================================================
-       HISTORIAL DE MODIFICACIONES
-  ====================================================== -->
+  <!-- HISTORIAL DE MODIFICACIONES -->
 
   <div
     *ngIf="historialSeleccionado as seleccion"
     id="historial-rotacion"
     class="card shadow-sm border-0 rounded-4 mt-4 historial-card"
   >
-
-    <div
-      class="card-header cabecera-principal d-flex flex-wrap
-             align-items-center justify-content-between gap-2"
-    >
-
+    <div class="card-header cabecera-principal d-flex flex-wrap align-items-center justify-content-between gap-2">
       <div>
-
         <h5 class="mb-1">
           <i class="bi bi-clock-history me-2"></i>
           Historial de modificaciones
@@ -527,7 +769,6 @@
           Rotación del {{ fechaTexto(seleccion.fechaDesde) }}
           al {{ fechaTexto(seleccion.fechaHasta) }}
         </small>
-
       </div>
 
       <button
@@ -536,40 +777,22 @@
         (click)="cerrarHistorial()"
         aria-label="Cerrar historial"
       >
-        <i class="bi bi-x-lg me-1"></i>
-        Cerrar
+        <i class="bi bi-x-lg me-1"></i> Cerrar
       </button>
-
     </div>
 
     <div class="card-body">
-
-      <!-- SIN MODIFICACIONES -->
-
-      <div
-        class="empty-state"
-        *ngIf="historial.length === 0"
-      >
-
+      <div class="empty-state" *ngIf="historial.length === 0">
         <i class="bi bi-clock-history fs-2 d-block mb-2"></i>
-
         La rotación no registra modificaciones.
-
       </div>
-
-      <!-- TABLA HISTORIAL -->
 
       <div
         class="table-responsive rounded-3 border"
         *ngIf="historial.length > 0"
       >
-
-        <table
-          class="table table-hover align-middle mb-0 historial-table"
-        >
-
+        <table class="table table-hover align-middle mb-0 historial-table">
           <thead class="table-primary">
-
             <tr>
               <th>Fecha y hora</th>
               <th>Acción</th>
@@ -579,25 +802,15 @@
               <th>Motivo</th>
               <th>Usuario</th>
             </tr>
-
           </thead>
 
           <tbody>
-
             <tr *ngFor="let registro of historial">
-
-              <!-- FECHA -->
-
               <td class="text-nowrap">
-
-                {{ registro.fechaRegistro | date:'dd/MM/yyyy HH:mm' }}
-
+                {{ registro.fechaRegistro | date: "dd/MM/yyyy HH:mm" }}
               </td>
 
-              <!-- ACCION -->
-
               <td>
-
                 <span
                   class="badge"
                   [ngClass]="{
@@ -614,19 +827,15 @@
                 >
                   {{ descripcionAccion(registro.accion) }}
                 </span>
-
               </td>
 
-              <!-- CAMBIO DE GRUPO -->
-
               <td class="text-nowrap">
-
                 <small class="text-muted d-block">
                   {{
                     registro.nombreGrupoAnterior ||
-                    (registro.grupoAnterior != null
-                      ? 'Grupo #' + registro.grupoAnterior
-                      : '-')
+                      (registro.grupoAnterior != null
+                        ? "Grupo #" + registro.grupoAnterior
+                        : "-")
                   }}
                 </small>
 
@@ -635,74 +844,42 @@
                 <span class="fw-semibold d-block">
                   {{
                     registro.nombreGrupoNuevo ||
-                    (registro.grupoNuevo != null
-                      ? 'Grupo #' + registro.grupoNuevo
-                      : '-')
+                      (registro.grupoNuevo != null
+                        ? "Grupo #" + registro.grupoNuevo
+                        : "-")
                   }}
                 </span>
-
               </td>
 
-              <!-- CAMBIO DE ESTADO -->
-
               <td>
-
                 <small class="d-block text-muted">
-                  {{
-                    registro.anuladaAnterior
-                      ? 'Anulada'
-                      : 'Programada'
-                  }}
+                  {{ registro.anuladaAnterior ? "Anulada" : "Programada" }}
                 </small>
 
                 <i class="bi bi-arrow-down text-muted"></i>
 
                 <span class="fw-semibold d-block">
-                  {{
-                    registro.anuladaNueva
-                      ? 'Anulada'
-                      : 'Programada'
-                  }}
+                  {{ registro.anuladaNueva ? "Anulada" : "Programada" }}
                 </span>
-
               </td>
 
-              <!-- CONSUMO DE ROTACION -->
-
               <td>
-
                 <small class="d-block text-muted">
-                  {{
-                    registro.consumeRotacionAnterior
-                      ? 'Consume'
-                      : 'No consume'
-                  }}
+                  {{ registro.consumeRotacionAnterior ? "Consume" : "No consume" }}
                 </small>
 
                 <i class="bi bi-arrow-down text-muted"></i>
 
                 <span class="fw-semibold d-block">
-                  {{
-                    registro.consumeRotacionNueva
-                      ? 'Consume'
-                      : 'No consume'
-                  }}
+                  {{ registro.consumeRotacionNueva ? "Consume" : "No consume" }}
                 </span>
-
               </td>
-
-              <!-- MOTIVO -->
 
               <td class="motivo-historial">
-
                 {{ registro.motivo }}
-
               </td>
 
-              <!-- USUARIO -->
-
               <td>
-
                 <span
                   *ngIf="
                     registro.apellidoUsuario ||
@@ -710,75 +887,46 @@
                     else usuarioId
                   "
                 >
-
                   {{ registro.apellidoUsuario }}
                   {{ registro.nombreUsuario }}
-
                 </span>
 
                 <ng-template #usuarioId>
                   Usuario #{{ registro.usuario }}
                 </ng-template>
-
               </td>
-
             </tr>
-
           </tbody>
-
         </table>
-
       </div>
-
     </div>
 
     <div class="card-footer bg-white text-end text-muted">
       Modificaciones registradas: {{ historial.length }}
     </div>
-
   </div>
 
-  <!-- =====================================================
-       TABLA REUTILIZABLE
-  ====================================================== -->
+  <!-- TABLA REUTILIZABLE -->
 
-  <ng-template
-    #tablaRotaciones
-    let-rotaciones
-    let-esRegistrada="esRegistrada"
-  >
-
+  <ng-template #tablaRotaciones let-rotaciones let-esRegistrada="esRegistrada">
     <div class="table-responsive rounded-3 border">
-
       <table class="table table-hover align-middle mb-0">
-
         <thead class="table-primary text-center">
-
           <tr>
-
             <th>Desde</th>
-
             <th>Hasta</th>
-
             <th>Tipo de rotación</th>
-
             <th>Grupo asignado</th>
-
             <th *ngIf="esRegistrada">Estado</th>
-
             <th *ngIf="esRegistrada">Acciones</th>
-
           </tr>
-
         </thead>
 
         <tbody>
-
           <tr
             *ngFor="let rotacion of rotaciones"
             [class.rotacion-anulada]="esRegistrada && rotacion.anulada"
           >
-
             <td class="text-center">
               {{ fechaTexto(rotacion.fechaDesde) }}
             </td>
@@ -788,66 +936,59 @@
             </td>
 
             <td class="text-center">
-
               <span
                 class="badge px-3 py-2"
                 [ngClass]="{
-                  'bg-primary':
-                    rotacion.tipoRotacion === 'FIN_DE_SEMANA',
-
-                  'bg-warning text-dark':
-                    rotacion.tipoRotacion === 'FERIADO',
-
-                  'bg-info text-dark':
-                    rotacion.tipoRotacion === 'COMBINADO',
-
-                  'bg-secondary':
-                    rotacion.tipoRotacion === 'EXCEPCIONAL'
+                  'bg-primary': rotacion.tipoRotacion === 'FIN_DE_SEMANA',
+                  'bg-warning text-dark': rotacion.tipoRotacion === 'FERIADO',
+                  'bg-info text-dark': rotacion.tipoRotacion === 'COMBINADO',
+                  'bg-secondary': rotacion.tipoRotacion === 'EXCEPCIONAL'
                 }"
               >
                 {{ descripcionTipo(rotacion.tipoRotacion) }}
               </span>
-
             </td>
 
             <td class="text-center fw-bold">
-
               <i class="bi bi-people-fill text-primary me-2"></i>
-
               {{ rotacion.nombreGrupo }}
-
             </td>
 
             <!-- ESTADO -->
 
-            <td
-              *ngIf="esRegistrada"
-              class="text-center estado-rotacion"
-            >
-
-              <span
-                class="badge bg-danger"
-                *ngIf="rotacion.anulada"
-              >
-                <i class="bi bi-slash-circle me-1"></i>
-                Anulada
+            <td *ngIf="esRegistrada" class="text-center estado-rotacion">
+              <span class="badge bg-danger" *ngIf="rotacion.anulada">
+                <i class="bi bi-slash-circle me-1"></i> Anulada
               </span>
 
-              <span
-                class="badge bg-success"
-                *ngIf="!rotacion.anulada"
-              >
-                <i class="bi bi-check-circle me-1"></i>
-                Programada
+              <span class="badge bg-success" *ngIf="!rotacion.anulada">
+                <i class="bi bi-check-circle me-1"></i> Programada
               </span>
+
+              <small
+                class="d-block text-primary mt-1"
+                *ngIf="rotacion.rotacionOrigen"
+              >
+                Adelantado desde rotación #{{ rotacion.rotacionOrigen }}
+              </small>
+
+              <small
+                class="d-block text-primary mt-1"
+                *ngIf="rotacion.rotacionAdelantada"
+              >
+                Adelantado al
+                {{ fechaTexto(rotacion.fechaDesdeAdelantada || "") }}
+                (rotación #{{ rotacion.rotacionAdelantada }})
+              </small>
 
               <ng-container *ngIf="rotacion.anulada">
-
                 <small class="d-block mt-1 text-muted">
                   {{
-                    rotacion.consumeRotacion === false
-                      ? 'No consume rotación'
-                      : 'Consume rotación'
+                    rotacion.rotacionAdelantada
+                      ? "Posición transferida"
+                      : rotacion.consumeRotacion === false
+                        ? "Sin consumo (anulación anterior)"
+                        : "Posición reservada"
                   }}
                 </small>
 
@@ -864,61 +1005,43 @@
                 >
                   {{ rotacion.nombreUsuarioAnulacion }}
                 </small>
-
               </ng-container>
-
             </td>
 
             <!-- ACCIONES -->
 
             <td *ngIf="esRegistrada" class="text-center">
-
               <div class="acciones-rotacion">
-
                 <ng-container
-                  *ngIf="puedeGuardar() && rotacion.activo"
+                  *ngIf="
+                    puedeGuardar() &&
+                    rotacion.activo &&
+                    !rotacion.rotacionAdelantada
+                  "
                 >
-
-                  <!-- CAMBIAR GRUPO -->
-
-                  <button
-                    type="button"
-                    class="btn btn-sm btn-outline-primary"
-                    title="Cambiar grupo"
-                    aria-label="Cambiar grupo"
-                    [disabled]="
-                      cargando ||
-                      gestionAbierta ||
-                      !contextoCargado
-                    "
-                    (click)="cambiarGrupo(rotacion)"
-                  >
-
-                    <i class="bi bi-arrow-left-right"></i>
-
-                  </button>
-
-                  <!-- ANULAR ROTACION -->
-
                   <button
                     *ngIf="!rotacion.anulada"
                     type="button"
                     class="btn btn-sm btn-outline-danger"
                     title="Anular rotación"
                     aria-label="Anular rotación"
-                    [disabled]="
-                      cargando ||
-                      gestionAbierta ||
-                      !contextoCargado
-                    "
+                    [disabled]="cargando || gestionAbierta || !contextoCargado"
                     (click)="anularRotacion(rotacion)"
                   >
-
                     <i class="bi bi-slash-circle"></i>
-
                   </button>
 
-                  <!-- RESTABLECER ROTACION -->
+                  <button
+                    type="button"
+                    class="btn btn-sm btn-outline-primary"
+                    title="Adelantar turno"
+                    aria-label="Adelantar turno"
+                    [disabled]="cargando || gestionAbierta || !contextoCargado"
+                    (click)="abrirReprogramacion(rotacion)"
+                  >
+                    <i class="bi bi-calendar2-plus me-1"></i>
+                    Adelantar
+                  </button>
 
                   <button
                     *ngIf="rotacion.anulada"
@@ -926,21 +1049,12 @@
                     class="btn btn-sm btn-outline-success"
                     title="Restablecer rotación"
                     aria-label="Restablecer rotación"
-                    [disabled]="
-                      cargando ||
-                      gestionAbierta ||
-                      !contextoCargado
-                    "
+                    [disabled]="cargando || gestionAbierta || !contextoCargado"
                     (click)="restablecerRotacion(rotacion)"
                   >
-
                     <i class="bi bi-arrow-counterclockwise"></i>
-
                   </button>
-
                 </ng-container>
-
-                <!-- HISTORIAL -->
 
                 <button
                   type="button"
@@ -950,54 +1064,35 @@
                   [disabled]="cargando || gestionAbierta"
                   (click)="verHistorial(rotacion)"
                 >
-
                   <i class="bi bi-clock-history"></i>
-
                 </button>
-
               </div>
-
             </td>
-
           </tr>
 
           <tr *ngIf="rotaciones.length === 0">
-
             <td
               [attr.colspan]="esRegistrada ? 6 : 4"
               class="empty-state"
             >
-
               <i class="bi bi-calendar-x fs-1 d-block mb-2"></i>
-
               No existen rotaciones para el período seleccionado.
-
             </td>
-
           </tr>
-
         </tbody>
-
       </table>
-
     </div>
-
   </ng-template>
 
   <!-- CARGANDO -->
 
   <div class="loading-overlay" *ngIf="cargando">
-
     <div class="loading-box">
-
       <div class="spinner-border text-primary mb-3"></div>
 
       <div class="fw-semibold">
         Procesando solicitud...
       </div>
-
     </div>
-
   </div>
-
 </div>

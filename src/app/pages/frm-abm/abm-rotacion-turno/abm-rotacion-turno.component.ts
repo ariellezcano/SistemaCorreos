@@ -1,23 +1,39 @@
 import { Component, OnInit } from '@angular/core';
+
 import { Router } from '@angular/router';
+
 import { firstValueFrom } from 'rxjs';
+
 import Swal from 'sweetalert2';
 
 import { Utils } from 'src/app/utils/utils';
 
 import { GrupoTurno } from 'src/app/modelos/componentes/grupoTurno';
+
 import { RotacionTurno } from 'src/app/modelos/componentes/rotacionTurno';
+
 import { GenerarRotacionTurno } from 'src/app/modelos/componentes/generarRotacionTurno';
+
 import { ResultadoRotacionTurno } from 'src/app/modelos/componentes/resultadoRotacionTurno';
+
 import { GestionRotacionTurno } from 'src/app/modelos/componentes/gestionRotacionTurno';
+
+import {
+  ReprogramarRotacionTurno,
+  ResultadoReprogramacionTurno
+} from 'src/app/modelos/componentes/reprogramarRotacionTurno';
+
 import { HistorialRotacionTurno } from 'src/app/modelos/componentes/historialRotacionTurno';
 
 import { GrupoTurnoService } from 'src/app/services/componentes/grupo-turno.service';
+
 import { RotacionTurnoService } from 'src/app/services/componentes/rotacion-turno.service';
 
 @Component({
   selector: 'app-abm-rotacion-turno',
+
   templateUrl: './abm-rotacion-turno.component.html',
+
   styleUrls: ['./abm-rotacion-turno.component.scss'],
 })
 export class AbmRotacionTurnoComponent implements OnInit {
@@ -27,11 +43,15 @@ export class AbmRotacionTurnoComponent implements OnInit {
 
   contextoCargado: boolean = false;
 
-  gestionAbierta: boolean = false;
-
   grupos: GrupoTurno[] = [];
 
   items: RotacionTurno[] = [];
+
+  gestionAbierta: boolean = false;
+
+  historialSeleccionado: RotacionTurno | null = null;
+
+  historial: HistorialRotacionTurno[] = [];
 
   ultimaRotacion: RotacionTurno | null = null;
 
@@ -41,6 +61,18 @@ export class AbmRotacionTurnoComponent implements OnInit {
 
   item: GenerarRotacionTurno = new GenerarRotacionTurno();
 
+  // REPROGRAMACION POR FECHAS
+
+  reprogramacionAbierta = false;
+
+  origenAdelantar: RotacionTurno | null = null;
+
+  reprogramacion = new ReprogramarRotacionTurno();
+
+  vistaReprogramacion: ResultadoReprogramacionTurno | null = null;
+
+  solicitudReprogramacion: ReprogramarRotacionTurno | null = null;
+
   cantidadSemanas: number = 1;
 
   feriadosSeparables: string[] = [];
@@ -49,15 +81,11 @@ export class AbmRotacionTurnoComponent implements OnInit {
 
   fechaConsultaHasta: string = '';
 
-  // HISTORIAL
-
-  historialSeleccionado: RotacionTurno | null = null;
-
-  historial: HistorialRotacionTurno[] = [];
-
   constructor(
     private wsdl: RotacionTurnoService,
+
     private grupoService: GrupoTurnoService,
+
     private router: Router,
   ) {}
 
@@ -116,9 +144,11 @@ export class AbmRotacionTurnoComponent implements OnInit {
 
   private async cargarContexto(): Promise<void> {
     this.contextoCargado = false;
+    this.invalidarReprogramacion();
 
     const [gruposResponse, ultimaResponse] = await Promise.all([
       firstValueFrom(this.grupoService.getList(false)),
+
       firstValueFrom(this.wsdl.getUltima()),
     ]);
 
@@ -163,6 +193,7 @@ export class AbmRotacionTurnoComponent implements OnInit {
     if (this.ultimaRotacion) {
       this.item.fechaDesde = this.sumarDias(
         this.fechaISO(this.ultimaRotacion.fechaHasta),
+
         1,
       );
     } else {
@@ -178,33 +209,41 @@ export class AbmRotacionTurnoComponent implements OnInit {
 
   cambiarFechaDesde(fecha: string): void {
     this.item.fechaDesde = fecha;
+
     this.reiniciarFeriadosSeparados();
   }
 
   cambiarCantidadSemanas(cantidad: number): void {
     this.cantidadSemanas = Number(cantidad);
+
     this.reiniciarFeriadosSeparados();
   }
 
   cambiarGrupoInicial(grupo: number | null): void {
     this.item.grupoInicial = grupo;
+
     this.invalidarPrevisualizacion();
   }
 
   cambiarAgrupacion(agrupar: boolean): void {
     this.item.agruparFeriados = agrupar;
+
     this.reiniciarFeriadosSeparados();
   }
 
   private reiniciarFeriadosSeparados(): void {
     this.item.separarFeriados = [];
+
     this.feriadosSeparables = [];
+
     this.invalidarPrevisualizacion();
   }
 
   private invalidarPrevisualizacion(): void {
     this.previsualizacion = null;
+
     this.solicitudPrevisualizada = null;
+
     this.item.tokenPrevisualizacion = null;
   }
 
@@ -222,7 +261,11 @@ export class AbmRotacionTurnoComponent implements OnInit {
       return '';
     }
 
-    return this.sumarDias(this.item.fechaDesde, this.cantidadSemanas * 7 - 1);
+    return this.sumarDias(
+      this.item.fechaDesde,
+
+      this.cantidadSemanas * 7 - 1,
+    );
   }
 
   // ======================================================
@@ -255,6 +298,7 @@ export class AbmRotacionTurnoComponent implements OnInit {
     this.cargando = true;
 
     this.invalidarPrevisualizacion();
+    this.invalidarReprogramacion();
 
     try {
       const solicitud: GenerarRotacionTurno = {
@@ -293,6 +337,7 @@ export class AbmRotacionTurnoComponent implements OnInit {
 
       this.solicitudPrevisualizada = {
         ...solicitud,
+
         tokenPrevisualizacion: result.dato.tokenPrevisualizacion,
       };
 
@@ -311,6 +356,7 @@ export class AbmRotacionTurnoComponent implements OnInit {
   private detectarFeriadosSeparables(): void {
     if (!this.previsualizacion || !this.item.agruparFeriados) {
       this.feriadosSeparables = [];
+
       return;
     }
 
@@ -327,12 +373,15 @@ export class AbmRotacionTurnoComponent implements OnInit {
 
       while (fecha && fecha <= hasta) {
         fechas.add(fecha);
+
         fecha = this.sumarDias(fecha, 1);
       }
     }
 
     this.feriadosSeparables = Array.from(fechas)
+
       .sort()
+
       .filter((fecha) => fechas.has(this.sumarDias(fecha, -1)));
   }
 
@@ -463,6 +512,221 @@ export class AbmRotacionTurnoComponent implements OnInit {
   }
 
   // ======================================================
+  // REPROGRAMACION POR FECHAS
+  // ======================================================
+
+  abrirReprogramacion(rotacion: RotacionTurno): void {
+    if (!this.puedeGuardar() || this.cargando ||
+        this.gestionAbierta || !this.contextoCargado ||
+        !rotacion.activo || rotacion.rotacionAdelantada ||
+        rotacion.idRotacionTurno <= 0) return;
+
+    this.origenAdelantar = rotacion;
+    this.reprogramacion = new ReprogramarRotacionTurno();
+    this.reprogramacion.idRotacionOrigen = rotacion.idRotacionTurno;
+    const diaAnterior = this.sumarDias(this.fechaISO(rotacion.fechaDesde), -1);
+    this.reprogramacion.fechaDesde = diaAnterior;
+    this.reprogramacion.fechaHasta = diaAnterior;
+    this.reprogramacionAbierta = true;
+
+    this.invalidarReprogramacion();
+    this.invalidarPrevisualizacion();
+
+    setTimeout(() => {
+      document.getElementById('reprogramacion-fechas')
+        ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 0);
+  }
+
+  abrirBloqueExcepcional(): void {
+    if (!this.puedeGuardar() || this.cargando || this.gestionAbierta ||
+        !this.contextoCargado) return;
+
+    if (!this.ultimaRotacion) {
+      Swal.fire('Atención',
+        'Genere primero la rotación habitual de la semana. Luego agregue el bloque excepcional.',
+        'warning');
+      return;
+    }
+
+    this.origenAdelantar = null;
+    this.reprogramacion = new ReprogramarRotacionTurno();
+    this.reprogramacion.agregarBloque = true;
+    this.reprogramacion.fechaDesde = this.fechaConsultaDesde;
+    this.reprogramacion.fechaHasta = this.fechaConsultaDesde;
+    this.reprogramacionAbierta = true;
+    this.invalidarReprogramacion();
+    this.invalidarPrevisualizacion();
+    setTimeout(() => {
+      document.getElementById('reprogramacion-fechas')
+        ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 0);
+  }
+
+  sumarDiasAdelantamiento(fecha: string): string {
+    return this.sumarDias(this.fechaISO(fecha), -1);
+  }
+
+  cerrarReprogramacion(): void {
+    if (this.cargando) return;
+    this.reprogramacionAbierta = false;
+    this.origenAdelantar = null;
+    this.invalidarReprogramacion();
+  }
+
+  invalidarReprogramacion(): void {
+    this.vistaReprogramacion = null;
+    this.solicitudReprogramacion = null;
+    this.reprogramacion.tokenPrevisualizacion = null;
+  }
+
+  get reprogramacionValida(): boolean {
+    const r = this.reprogramacion;
+    const origen = this.origenAdelantar;
+    const desde = Date.parse(r.fechaDesde);
+    const hasta = Date.parse(r.fechaHasta);
+    return this.puedeGuardar() &&
+      this.contextoCargado &&
+      (r.agregarBloque
+        ? !!this.ultimaRotacion && r.idRotacionOrigen === 0 &&
+          r.fechaHasta <= this.fechaISO(this.ultimaRotacion.fechaHasta)
+        : !!origen && !origen.rotacionAdelantada &&
+          r.idRotacionOrigen === origen.idRotacionTurno &&
+          r.fechaHasta < this.fechaISO(origen.fechaDesde)) &&
+      Number.isFinite(desde) &&
+      Number.isFinite(hasta) &&
+      hasta >= desde &&
+      (hasta - desde) / 86400000 < 364 &&
+      !!r.motivo.trim() &&
+      r.motivo.trim().length <= 500;
+  }
+
+  async previsualizarReprogramacion(): Promise<void> {
+    if (!this.reprogramacionValida || this.cargando) return;
+
+    this.cargando = true;
+    this.invalidarPrevisualizacion();
+    this.invalidarReprogramacion();
+
+    try {
+      const solicitud: ReprogramarRotacionTurno = {
+        ...this.reprogramacion,
+        motivo: this.reprogramacion.motivo.trim(),
+        tokenPrevisualizacion: null
+      };
+
+      const response = await firstValueFrom(
+        this.wsdl.previsualizarReprogramacion(solicitud)
+      );
+
+      const result = this.normalizarRespuesta(response);
+
+      if (result?.code !== '200' ||
+          !result.dato || !result.dato.tokenPrevisualizacion) {
+        await Swal.fire(
+          'Atención',
+          result?.message || 'No fue posible preparar la reprogramación.',
+          'warning'
+        );
+        return;
+      }
+
+      this.vistaReprogramacion = result.dato;
+      this.solicitudReprogramacion = {
+        ...solicitud,
+        tokenPrevisualizacion: result.dato.tokenPrevisualizacion
+      };
+    } catch (error: any) {
+      this.mostrarError(error, 'No fue posible previsualizar la reprogramación.');
+    } finally {
+      this.cargando = false;
+    }
+  }
+
+  async confirmarReprogramacion(): Promise<void> {
+    if (this.cargando || !this.puedeGuardar() ||
+        !this.vistaReprogramacion || !this.solicitudReprogramacion) return;
+
+    const solicitud = { ...this.solicitudReprogramacion };
+    const preview = this.vistaReprogramacion;
+
+    this.cargando = true;
+    try {
+      const confirmacion = await Swal.fire({
+        title: solicitud.agregarBloque ? '¿Agregar bloque excepcional?' : '¿Confirmar adelantamiento?',
+        text: (solicitud.agregarBloque
+          ? 'Se agregará un nuevo bloque de ' + preview.nueva.nombreGrupo +
+            '. Se mantendrán las fechas de los turnos ya registrados. '
+          : 'El turno de ' + preview.nueva.nombreGrupo +
+            ' se adelantará a las fechas elegidas. El original quedará anulado sin consumir otra posición. ') +
+          (preview.cambiosPosteriores.length
+            ? 'Se recalcularán ' + preview.cambiosPosteriores.length + ' grupos posteriores.'
+            : 'Los grupos posteriores se mantienen.'),
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonText: 'Confirmar',
+        cancelButtonText: 'Cancelar',
+        confirmButtonColor: '#198754'
+      });
+
+      if (!confirmacion.isConfirmed) return;
+
+      const response = await firstValueFrom(
+        this.wsdl.reprogramar(solicitud)
+      );
+      const result = this.normalizarRespuesta(response);
+
+      this.invalidarReprogramacion();
+
+      if (result?.code !== '201') {
+        await Swal.fire(
+          'Atención',
+          result?.message || 'No fue posible registrar la reprogramación.',
+          'warning'
+        );
+        return;
+      }
+
+      this.reprogramacionAbierta = false;
+      this.origenAdelantar = null;
+      this.fechaConsultaDesde = solicitud.fechaDesde;
+      const hastaOriginal = solicitud.agregarBloque
+        ? (preview.cambiosPosteriores.length
+          ? this.fechaISO(preview.cambiosPosteriores[preview.cambiosPosteriores.length - 1].nueva.fechaHasta)
+          : solicitud.fechaHasta)
+        : this.fechaISO(preview.origen.fechaHasta);
+      this.fechaConsultaHasta =
+        (Date.parse(hastaOriginal) - Date.parse(solicitud.fechaDesde)) / 86400000 <= 366
+          ? hastaOriginal
+          : this.sumarDias(solicitud.fechaDesde, 366);
+      this.cerrarHistorial();
+
+      await Swal.fire(
+        'Reprogramación registrada',
+        result.message || 'Se registraron los cambios correctamente.',
+        'success'
+      );
+
+      try {
+        await this.cargarContexto();
+        await this.cargarRotaciones();
+      } catch {
+        this.contextoCargado = false;
+        await Swal.fire(
+          'Reprogramación guardada',
+          'No se pudo actualizar la pantalla. Presione Actualizar datos.',
+          'warning'
+        );
+      }
+    } catch (error: any) {
+      this.invalidarReprogramacion();
+      this.mostrarError(error, 'No fue posible confirmar la reprogramación.');
+    } finally {
+      this.cargando = false;
+    }
+  }
+
+  // ======================================================
   // CONSULTAR ROTACIONES GUARDADAS
   // ======================================================
 
@@ -500,7 +764,6 @@ export class AbmRotacionTurnoComponent implements OnInit {
 
     try {
       this.cerrarHistorial();
-
       await this.cargarRotaciones();
     } catch (error: any) {
       this.mostrarError(error, 'No fue posible consultar las rotaciones.');
@@ -513,7 +776,9 @@ export class AbmRotacionTurnoComponent implements OnInit {
     const response = await firstValueFrom(
       this.wsdl.getList(
         this.fechaConsultaDesde,
+
         this.fechaConsultaHasta,
+
         false,
       ),
     );
@@ -522,6 +787,7 @@ export class AbmRotacionTurnoComponent implements OnInit {
 
     if (!result || result.code === '204') {
       this.items = [];
+
       return;
     }
 
@@ -536,412 +802,98 @@ export class AbmRotacionTurnoComponent implements OnInit {
   }
 
   // ======================================================
-  // ANULAR ROTACION
+  // ADMINISTRACION DE ROTACIONES
   // ======================================================
 
   async anularRotacion(rotacion: RotacionTurno): Promise<void> {
     await this.gestionarRotacion(rotacion, 'ANULACION');
   }
 
-  // ======================================================
-  // RESTABLECER ROTACION
-  // ======================================================
-
   async restablecerRotacion(rotacion: RotacionTurno): Promise<void> {
     await this.gestionarRotacion(rotacion, 'RESTABLECIMIENTO');
   }
 
-  // ======================================================
-  // CAMBIAR GRUPO
-  // ======================================================
-
-  async cambiarGrupo(rotacion: RotacionTurno): Promise<void> {
-    await this.gestionarRotacion(rotacion, 'CAMBIO_GRUPO');
-  }
-
-  // ======================================================
-  // ADMINISTRACION DE ROTACIONES
-  // ======================================================
-
   private async gestionarRotacion(
     rotacion: RotacionTurno,
-    accion: 'ANULACION' | 'RESTABLECIMIENTO' | 'CAMBIO_GRUPO',
+    accion: 'ANULACION' | 'RESTABLECIMIENTO'
   ): Promise<void> {
-    if (
-      !this.puedeGuardar() ||
-      this.cargando ||
-      this.gestionAbierta ||
-      !this.contextoCargado ||
-      !rotacion.activo ||
-      rotacion.idRotacionTurno <= 0
-    ) {
-      return;
-    }
-
-    if (
-      (accion === 'ANULACION' && rotacion.anulada) ||
-      (accion === 'RESTABLECIMIENTO' && !rotacion.anulada)
-    ) {
-      return;
-    }
+    if (!this.puedeGuardar() || this.cargando || this.gestionAbierta ||
+        !this.contextoCargado || !rotacion.activo ||
+        rotacion.rotacionAdelantada || rotacion.idRotacionTurno <= 0) return;
 
     const esAnulacion = accion === 'ANULACION';
+    if ((esAnulacion && rotacion.anulada) ||
+        (!esAnulacion && !rotacion.anulada)) return;
 
-    const esCambio = accion === 'CAMBIO_GRUPO';
-
-    const gruposDisponibles = this.grupos.filter(
-      (grupo) => grupo.activo && grupo.idGrupoTurno !== rotacion.grupoTurno,
-    );
-
-    if (esCambio && gruposDisponibles.length === 0) {
-      await Swal.fire(
-        'Atención',
-        'No hay otro grupo activo disponible para la rotación.',
-        'warning',
-      );
-
-      return;
-    }
-
-    const titulo = esAnulacion
-      ? 'Anular rotación'
-      : esCambio
-        ? 'Cambiar grupo designado'
-        : 'Restablecer rotación';
-
+    const titulo = esAnulacion ? 'Anular turno' : 'Restablecer turno';
     this.gestionAbierta = true;
 
     try {
       const confirmacion = await Swal.fire({
         title: titulo,
-
         icon: esAnulacion ? 'warning' : 'question',
-
-        html: `
-          <div class="text-start">
-
-            <div class="mb-3">
-              <small class="text-muted d-block">
-                Período seleccionado
-              </small>
-
-              <strong id="gestion-periodo"></strong>
-
-              <small
-                id="gestion-grupo-actual"
-                class="d-block">
-              </small>
-            </div>
-
-            ${
-              esCambio
-                ? `
-
-              <div class="mb-3">
-
-                <label
-                  for="gestion-grupo"
-                  class="form-label fw-semibold">
-                  Nuevo grupo *
-                </label>
-
-                <select
-                  id="gestion-grupo"
-                  class="form-select">
-
-                  <option value="">
-                    Seleccione un grupo
-                  </option>
-
-                </select>
-
-                <small class="text-muted">
-                  Si el turno está anulado, el cambio de
-                  grupo no lo restablece.
-                </small>
-
-              </div>
-
-            `
-                : ''
-            }
-
-            <div class="mb-3">
-
-              <label
-                for="gestion-motivo"
-                class="form-label fw-semibold">
-
-                Motivo de la modificación *
-
-              </label>
-
-              <textarea
-                id="gestion-motivo"
-                class="form-control"
-                rows="3"
-                maxlength="500"
-                placeholder="Ingrese el motivo">
-              </textarea>
-
-            </div>
-
-            ${
-              esAnulacion
-                ? `
-
-              <div class="border rounded-3 p-3 mb-3">
-
-                <div class="form-check">
-
-                  <input
-                    type="checkbox"
-                    class="form-check-input"
-                    id="gestion-consume"
-                    checked
-                  />
-
-                  <label
-                    class="form-check-label fw-semibold"
-                    for="gestion-consume">
-
-                    Consumir la rotación
-
-                  </label>
-
-                </div>
-
-                <small class="text-muted d-block mt-2">
-                  Desmarque para que el bloque no consuma
-                  una posición.
-                </small>
-
-              </div>
-
-            `
-                : ''
-            }
-
-            <div class="border rounded-3 p-3">
-
-              <div class="form-check">
-
-                <input
-                  type="checkbox"
-                  class="form-check-input"
-                  id="gestion-recalcular"
-                />
-
-                <label
-                  class="form-check-label fw-semibold"
-                  for="gestion-recalcular">
-
-                  Recalcular secuencia posterior
-
-                </label>
-
-              </div>
-
-              <small class="text-muted d-block mt-2">
-
-                Si no se marca, se mantienen los grupos
-                posteriores ya programados.
-
-              </small>
-
-            </div>
-
-          </div>
-        `,
-
+        text: esAnulacion
+          ? 'El grupo conserva su posición reservada hasta que se adelante o restablezca el turno.'
+          : 'Se restablecerá el turno con el mismo grupo original.',
+        input: 'textarea',
+        inputLabel: 'Motivo de la modificación',
+        inputPlaceholder: 'Ingrese el motivo de la directiva',
+        inputAttributes: { maxlength: '500' },
         showCancelButton: true,
-
         confirmButtonText: titulo,
-
         cancelButtonText: 'Cancelar',
-
         confirmButtonColor: esAnulacion ? '#dc3545' : '#0d6efd',
-
-        cancelButtonColor: '#6c757d',
-
-        focusConfirm: false,
-
-        // CARGAR DATOS DEL FORMULARIO
-
-        didOpen: (popup) => {
-          const periodo = popup.querySelector<HTMLElement>('#gestion-periodo');
-
-          const grupoActual = popup.querySelector<HTMLElement>(
-            '#gestion-grupo-actual',
-          );
-
-          if (periodo) {
-            periodo.textContent =
-              this.fechaTexto(rotacion.fechaDesde) +
-              ' al ' +
-              this.fechaTexto(rotacion.fechaHasta);
-          }
-
-          if (grupoActual) {
-            grupoActual.textContent =
-              'Grupo designado: ' + (rotacion.nombreGrupo || 'Sin grupo');
-          }
-
-          const combo =
-            popup.querySelector<HTMLSelectElement>('#gestion-grupo');
-
-          if (combo) {
-            gruposDisponibles.forEach((grupo) => {
-              const opcion = document.createElement('option');
-
-              opcion.value = String(grupo.idGrupoTurno);
-
-              opcion.textContent = grupo.nombre + ' - Orden ' + grupo.orden;
-
-              combo.appendChild(opcion);
-            });
-          }
-
-          popup.querySelector<HTMLTextAreaElement>('#gestion-motivo')?.focus();
-        },
-
-        // VALIDAR FORMULARIO
-
-        preConfirm: () => {
-          const popup = Swal.getPopup();
-
-          const motivo =
-            popup
-              ?.querySelector<HTMLTextAreaElement>('#gestion-motivo')
-              ?.value.trim() || '';
-
-          if (!motivo || motivo.length > 500) {
-            Swal.showValidationMessage(
-              'Ingrese un motivo de hasta 500 caracteres.',
-            );
-
-            return false;
-          }
-
-          const solicitud = new GestionRotacionTurno();
-
-          solicitud.motivo = motivo;
-
-          solicitud.consumeRotacion = esAnulacion
-            ? !!popup?.querySelector<HTMLInputElement>('#gestion-consume')
-                ?.checked
-            : true;
-
-          solicitud.recalcularSecuencia =
-            !!popup?.querySelector<HTMLInputElement>('#gestion-recalcular')
-              ?.checked;
-
-          if (esCambio) {
-            const nuevo = Number(
-              popup?.querySelector<HTMLSelectElement>('#gestion-grupo')
-                ?.value || 0,
-            );
-
-            if (!gruposDisponibles.some((g) => g.idGrupoTurno === nuevo)) {
-              Swal.showValidationMessage('Seleccione un nuevo grupo activo.');
-
-              return false;
-            }
-
-            solicitud.grupoNuevo = nuevo;
-          }
-
-          return solicitud;
-        },
+        inputValidator: value => {
+          return !value || !String(value).trim() || String(value).trim().length > 500
+            ? 'Ingrese un motivo válido de hasta 500 caracteres.'
+            : null;
+        }
       });
 
-      if (!confirmacion.isConfirmed || !confirmacion.value) {
-        return;
-      }
+      if (!confirmacion.isConfirmed || !confirmacion.value) return;
 
-      const solicitud = confirmacion.value as GestionRotacionTurno;
+      const solicitud = new GestionRotacionTurno();
+      solicitud.motivo = String(confirmacion.value).trim();
+      solicitud.consumeRotacion = true;
+      solicitud.recalcularSecuencia = false;
 
       this.cargando = true;
 
-      let response;
-
-      // EJECUTAR OPERACION EN EL BACKEND
-
-      switch (accion) {
-        case 'ANULACION':
-          response = await firstValueFrom(
-            this.wsdl.anular(rotacion.idRotacionTurno, solicitud),
-          );
-
-          break;
-
-        case 'RESTABLECIMIENTO':
-          response = await firstValueFrom(
-            this.wsdl.restablecer(rotacion.idRotacionTurno, solicitud),
-          );
-
-          break;
-
-        case 'CAMBIO_GRUPO':
-          response = await firstValueFrom(
-            this.wsdl.cambiarGrupo(rotacion.idRotacionTurno, solicitud),
-          );
-
-          break;
-      }
+      const response = await firstValueFrom(
+        esAnulacion
+          ? this.wsdl.anular(rotacion.idRotacionTurno, solicitud)
+          : this.wsdl.restablecer(rotacion.idRotacionTurno, solicitud)
+      );
 
       const result = this.normalizarRespuesta(response);
-
       if (result?.code !== '200') {
-        await Swal.fire(
-          'Atención',
-          result?.message || 'No fue posible completar la modificación.',
-          'warning',
-        );
-
+        await Swal.fire('Atención',
+          result?.message || 'No fue posible modificar el turno.', 'warning');
         return;
       }
 
-      // INVALIDAR PROGRAMACION ANTERIOR
-
       this.invalidarPrevisualizacion();
-
+      this.invalidarReprogramacion();
+      this.reprogramacionAbierta = false;
+      this.origenAdelantar = null;
       this.cerrarHistorial();
-
-      this.contextoCargado = false;
-
-      // ACTUALIZAR INFORMACION
 
       try {
         await this.cargarContexto();
-
         await this.cargarRotaciones();
       } catch {
         this.contextoCargado = false;
-
-        await Swal.fire(
-          'Modificación registrada',
-          'La modificación se guardó, pero no se pudo actualizar la pantalla. Presione Actualizar datos.',
-          'warning',
-        );
-
+        await Swal.fire('Modificación registrada',
+          'No se pudo actualizar la pantalla. Presione Actualizar datos.', 'warning');
         return;
       }
 
-      await Swal.fire({
-        icon: 'success',
-
-        title: 'Modificación registrada',
-
-        text: result.message || 'La rotación se actualizó correctamente.',
-
-        confirmButtonColor: '#0d6efd',
-      });
+      await Swal.fire('Modificación registrada',
+        result.message || 'El turno se actualizó correctamente.', 'success');
     } catch (error: any) {
-      this.mostrarError(error, 'No fue posible modificar la rotación.');
+      this.mostrarError(error, 'No fue posible modificar el turno.');
     } finally {
       this.cargando = false;
-
       this.gestionAbierta = false;
     }
   }
@@ -951,17 +903,17 @@ export class AbmRotacionTurnoComponent implements OnInit {
   // ======================================================
 
   async verHistorial(rotacion: RotacionTurno): Promise<void> {
+
     if (this.cargando || this.gestionAbierta || rotacion.idRotacionTurno <= 0) {
       return;
     }
 
     this.cerrarHistorial();
-
     this.cargando = true;
 
     try {
       const response = await firstValueFrom(
-        this.wsdl.getHistorial(rotacion.idRotacionTurno),
+        this.wsdl.getHistorial(rotacion.idRotacionTurno)
       );
 
       const result = this.normalizarRespuesta(response);
@@ -970,22 +922,19 @@ export class AbmRotacionTurnoComponent implements OnInit {
         await Swal.fire(
           'Atención',
           result?.message || 'No fue posible obtener el historial.',
-          'warning',
+          'warning'
         );
-
         return;
       }
 
       this.historial = result?.data || [];
-
       this.historialSeleccionado = rotacion;
 
       setTimeout(() => {
-        document.getElementById('historial-rotacion')?.scrollIntoView({
-          behavior: 'smooth',
-          block: 'start',
-        });
+        document.getElementById('historial-rotacion')
+          ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       }, 0);
+
     } catch (error: any) {
       this.mostrarError(error, 'No fue posible consultar el historial.');
     } finally {
@@ -995,30 +944,16 @@ export class AbmRotacionTurnoComponent implements OnInit {
 
   cerrarHistorial(): void {
     this.historialSeleccionado = null;
-
     this.historial = [];
   }
 
-  // ======================================================
-  // DESCRIPCION DE ACCIONES
-  // ======================================================
-
   descripcionAccion(accion: string): string {
     switch (accion) {
-      case 'ANULACION':
-        return 'Anulación';
-
-      case 'RESTABLECIMIENTO':
-        return 'Restablecimiento';
-
-      case 'CAMBIO_GRUPO':
-        return 'Cambio de grupo';
-
-      case 'REPROGRAMACION':
-        return 'Reprogramación';
-
-      default:
-        return accion;
+      case 'ANULACION': return 'Anulación';
+      case 'RESTABLECIMIENTO': return 'Restablecimiento';
+      case 'CAMBIO_GRUPO': return 'Cambio de grupo';
+      case 'REPROGRAMACION': return 'Reprogramación';
+      default: return accion;
     }
   }
 

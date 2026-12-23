@@ -6,10 +6,18 @@ import { environment } from 'src/environments/environment';
 import { Results } from 'src/app/modelos/results';
 
 import { RotacionTurno } from 'src/app/modelos/componentes/rotacionTurno';
+
 import { GenerarRotacionTurno } from 'src/app/modelos/componentes/generarRotacionTurno';
+
 import { ResultadoRotacionTurno } from 'src/app/modelos/componentes/resultadoRotacionTurno';
 
 import { GestionRotacionTurno } from 'src/app/modelos/componentes/gestionRotacionTurno';
+
+import {
+  ReprogramarRotacionTurno,
+  ResultadoReprogramacionTurno,
+} from 'src/app/modelos/componentes/reprogramarRotacionTurno';
+
 import { HistorialRotacionTurno } from 'src/app/modelos/componentes/historialRotacionTurno';
 
 @Injectable({
@@ -40,7 +48,7 @@ export class RotacionTurnoService {
   }
 
   // =====================================================
-  // OBTENER ÚLTIMA ROTACIÓN
+  // OBTENER ULTIMA ROTACION
   // =====================================================
 
   getUltima() {
@@ -48,7 +56,7 @@ export class RotacionTurnoService {
   }
 
   // =====================================================
-  // PREVISUALIZAR ROTACIÓN
+  // PREVISUALIZAR ROTACION
   // =====================================================
 
   previsualizar(item: GenerarRotacionTurno) {
@@ -59,7 +67,7 @@ export class RotacionTurnoService {
   }
 
   // =====================================================
-  // GENERAR ROTACIÓN
+  // GENERAR ROTACION
   // =====================================================
 
   generar(item: GenerarRotacionTurno) {
@@ -70,7 +78,29 @@ export class RotacionTurnoService {
   }
 
   // =====================================================
-  // ANULAR ROTACIÓN
+  // PREVISUALIZAR ADELANTAMIENTO
+  // =====================================================
+
+  previsualizarReprogramacion(item: ReprogramarRotacionTurno) {
+    return this.http.post<Results<ResultadoReprogramacionTurno>>(
+      `${this.api}/PrevisualizarReprogramacion`,
+      item,
+    );
+  }
+
+  // =====================================================
+  // CONFIRMAR ADELANTAMIENTO
+  // =====================================================
+
+  reprogramar(item: ReprogramarRotacionTurno) {
+    return this.http.post<Results<ResultadoReprogramacionTurno>>(
+      `${this.api}/Reprogramar`,
+      item,
+    );
+  }
+
+  // =====================================================
+  // ANULAR ROTACION
   // =====================================================
 
   anular(idRotacionTurno: number, item: GestionRotacionTurno) {
@@ -81,7 +111,7 @@ export class RotacionTurnoService {
   }
 
   // =====================================================
-  // RESTABLECER ROTACIÓN
+  // RESTABLECER ROTACION
   // =====================================================
 
   restablecer(idRotacionTurno: number, item: GestionRotacionTurno) {
@@ -93,6 +123,8 @@ export class RotacionTurnoService {
 
   // =====================================================
   // CAMBIAR GRUPO DESIGNADO
+  // Conservado por compatibilidad.
+  // El backend impide romper la secuencia.
   // =====================================================
 
   cambiarGrupo(idRotacionTurno: number, item: GestionRotacionTurno) {

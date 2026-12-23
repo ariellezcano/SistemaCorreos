@@ -150,6 +150,12 @@ input[readonly] {
 
 .estado-rotacion {
   min-width: 170px;
+
+  small {
+    line-height: 1.4;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
 }
 
 .motivo-anulacion {
@@ -171,20 +177,52 @@ input[readonly] {
   align-items: center;
   justify-content: center;
 
-  gap: 0.45rem;
+  flex-wrap: wrap;
 
-  flex-wrap: nowrap;
+  gap: 0.45rem;
 
   .btn {
     width: 36px;
+    min-width: 36px;
     height: 36px;
+
+    flex: 0 0 auto;
 
     display: inline-flex;
     align-items: center;
     justify-content: center;
 
+    white-space: nowrap;
+
     i {
       font-size: 1rem;
+    }
+
+    /* BOTON ADELANTAR TURNO */
+
+    &[aria-label='Adelantar turno'] {
+      width: auto;
+      padding: 0 0.75rem;
+    }
+  }
+}
+
+/* ======================================================
+   FORMULARIO DE ADELANTAMIENTO
+====================================================== */
+
+#reprogramacion-fechas {
+  scroll-margin-top: 1.5rem;
+
+  textarea {
+    resize: vertical;
+    min-height: 90px;
+  }
+
+  .table {
+    .badge {
+      white-space: normal;
+      line-height: 1.35;
     }
   }
 }
@@ -237,4 +275,30 @@ input[readonly] {
   border-radius: 16px;
   text-align: center;
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.15);
+}
+
+/* ======================================================
+   RESPONSIVE
+====================================================== */
+
+@media (max-width: 575.98px) {
+  .cabecera-principal {
+    padding: 0.85rem 1rem;
+  }
+
+  .card-body.p-4 {
+    padding: 1rem !important;
+  }
+
+  .table {
+    th,
+    td {
+      padding: 0.75rem;
+    }
+  }
+
+  .loading-box {
+    margin: 1rem;
+    padding: 1.5rem 2rem;
+  }
 }

@@ -1,11 +1,6 @@
-:host {
-  display: block;
-}
+:host { display: block; }
 
-/* ======================================================
-   PERIODO SEMANAL
-====================================================== */
-
+/* PERIODO SEMANAL */
 .periodo-semana {
   background: #eef4fc;
   border: 1px solid #d5e1f2;
@@ -16,33 +11,19 @@
   font-weight: 700;
 }
 
-/* ======================================================
-   INDICADORES
-====================================================== */
-
+/* INDICADORES */
 .resumen-card {
-  background: #ffffff;
+  background: #fff;
   border: 1px solid #dee2e6;
   border-radius: 1rem;
   padding: 1.25rem;
-
   display: flex;
   align-items: center;
   gap: 1rem;
-
   height: 100%;
-
   box-shadow: 0 3px 10px rgba(0, 0, 0, 0.04);
-
-  small {
-    color: #64748b;
-  }
-
-  h3 {
-    color: #0b1a33;
-    font-weight: 700;
-    margin: 0.35rem 0 0;
-  }
+  small { color: #64748b; }
+  h3 { color: #0b1a33; font-weight: 700; margin: 0.35rem 0 0; }
 }
 
 .resumen-icon {
@@ -50,18 +31,14 @@
   height: 54px;
   flex-shrink: 0;
   border-radius: 14px;
-  color: #ffffff;
+  color: #fff;
   font-size: 1.4rem;
-
   display: flex;
   align-items: center;
   justify-content: center;
 }
 
-/* ======================================================
-   DIAS DE LA SEMANA
-====================================================== */
-
+/* DIAS DE LA SEMANA */
 .semana-grid {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
@@ -71,449 +48,240 @@
 .dia-card {
   border: 1px solid #dce3eb;
   border-radius: 14px;
-  background: #ffffff;
+  background: #fff;
   padding: 1rem;
   min-height: 180px;
   cursor: pointer;
-
   transition: all 0.2s ease;
-
   color: #24364b;
   overflow-wrap: anywhere;
-
-  &:hover {
-    border-color: #0d6efd;
-
-    box-shadow: 0 4px 10px rgba(13, 110, 253, 0.1);
-  }
-
-  &.seleccionado {
-    border: 2px solid #0d6efd;
-    background: #edf4ff;
-
-    box-shadow: 0 4px 12px rgba(13, 110, 253, 0.15);
-  }
-
-  &.dia-turno:not(.seleccionado) {
-    background: #f0f8fb;
-  }
-
-  &.dia-inhabil:not(.seleccionado) {
-    background: #fff8e8;
-  }
-
-  // TURNO ANULADO
-
-  &.dia-anulado {
-    background: #fff2f2;
-    border-color: #efb7ba;
-  }
-
-  &.dia-anulado.seleccionado {
-    background: #fff2f2;
-    border: 2px solid #dc3545;
-
-    box-shadow: 0 4px 12px rgba(220, 53, 69, 0.15);
-  }
-
-  .badge {
-    max-width: 100%;
-    white-space: normal;
-  }
-
-  hr {
-    opacity: 0.15;
-  }
+  &:hover { border-color: #0d6efd; box-shadow: 0 4px 10px rgba(13, 110, 253, 0.1); }
+  &.seleccionado { border: 2px solid #0d6efd; background: #edf4ff; box-shadow: 0 4px 12px rgba(13, 110, 253, 0.15); }
+  &.dia-turno:not(.seleccionado) { background: #f0f8fb; }
+  &.dia-inhabil:not(.seleccionado) { background: #fff8e8; }
+  &.dia-mixto:not(.seleccionado) { background: #f0f8fb; border-color: #b6dce9; }
+  .badge { max-width: 100%; white-space: normal; }
+  hr { opacity: 0.15; }
 }
 
-.fecha-dia {
-  font-size: 0.85rem;
-  color: #6c757d;
-  margin-top: 0.35rem;
-}
+.fecha-dia { font-size: 0.85rem; color: #6c757d; margin-top: 0.35rem; }
+.nombre-grupo { font-size: 0.9rem; color: #174a89; font-weight: 700; }
 
-.nombre-grupo {
-  font-size: 0.9rem;
-  color: #174a89;
-  font-weight: 700;
-}
-
-/* ======================================================
-   CABECERAS
-====================================================== */
-
-.cabecera-dia,
-.cabecera-multiple {
-  color: #ffffff;
-
+/* CABECERAS */
+.cabecera-dia, .cabecera-multiple {
+  color: #fff;
   border-bottom: 4px solid #ff9800;
-
   padding: 1.25rem;
-
   display: flex;
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-
   gap: 1rem;
 }
 
-.cabecera-dia {
-  background: linear-gradient(90deg, #103d70, #0d6efd);
-}
+.cabecera-dia { background: linear-gradient(90deg, #103d70, #0d6efd); }
+.cabecera-multiple { background: linear-gradient(90deg, #154d73, #16829c); }
 
-.cabecera-multiple {
-  background: linear-gradient(90deg, #154d73, #16829c);
-}
-
-/* ======================================================
-   PANELES DE PERSONAL
-====================================================== */
-
-.grupo-panel,
-.licencias-panel,
-.asignacion-panel,
-.panel-multiple {
+/* PANELES DE PERSONAL */
+.grupo-panel, .licencias-panel, .asignacion-panel, .panel-multiple {
   border: 1px solid #dce3eb;
   border-radius: 12px;
   padding: 1.25rem;
 }
+.grupo-panel { background: #eef4fd; border-color: #d2e2f8; color: #174a89; }
+.licencias-panel { background: #fff8e5; border-color: #ecd49b; color: #856404; }
+.asignacion-panel, .panel-multiple { background: #f8fafc; }
+.asignacion-panel { padding: 1.5rem; }
 
-.grupo-panel {
-  background: #eef4fd;
-  border-color: #d2e2f8;
-  color: #174a89;
-}
-
-.licencias-panel {
-  background: #fff8e5;
-  border-color: #ecd49b;
-  color: #856404;
-}
-
-.asignacion-panel,
-.panel-multiple {
-  background: #f8fafc;
-}
-
-.asignacion-panel {
-  padding: 1.5rem;
-}
-
-/* ======================================================
-   TURNOS ANULADOS
-====================================================== */
-
-.turno-anulado-panel {
-  border: 1px solid #efb7ba;
-  border-left: 4px solid #dc3545;
-
+.modalidades-panel {
+  border: 1px solid #cfe2ff;
   border-radius: 12px;
-
   padding: 1.25rem;
+  background: #f8fbff;
+}
+.modalidades-resumen { color: #334155; line-height: 1.5; }
 
-  background: #fff2f2;
-  color: #842029;
-
+/* TURNOS ANULADOS: JORNADA HABITUAL */
+.turno-anulado-aviso {
+  font-size: 0.78rem;
+  line-height: 1.4;
+  color: #475569;
+}
+.turno-anulado-panel {
+  border: 1px solid #cfe2ff;
+  border-left: 4px solid #0d6efd;
+  border-radius: 12px;
+  padding: 1.25rem;
+  background: #eff6ff;
+  color: #174a89;
   overflow-wrap: anywhere;
 }
 
-/* ======================================================
-   TURNOS
-====================================================== */
-
-.turno-panel {
-  border: 1px solid #dce3eb;
-  border-radius: 12px;
-  overflow: hidden;
-}
-
+/* TURNOS */
+.turno-panel { border: 1px solid #dce3eb; border-radius: 12px; overflow: hidden; }
 .turno-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-
   padding: 1rem;
-  color: #ffffff;
-
-  &.manana {
-    background: #1675ba;
-  }
-
-  &.tarde {
-    background: #334b87;
-  }
-
-  &.especial {
-    background: #127c69;
-  }
+  color: #fff;
+  &.manana { background: #1675ba; }
+  &.tarde { background: #334b87; }
+  &.especial { background: #127c69; }
 }
-
 .table {
-  th {
-    color: #334155;
-    font-size: 0.85rem;
-    white-space: nowrap;
-  }
-
-  td {
-    padding: 0.85rem;
-    font-size: 0.9rem;
-  }
+  th { color: #334155; font-size: 0.85rem; white-space: nowrap; }
+  td { padding: 0.85rem; font-size: 0.9rem; }
 }
+.empty-state { padding: 2.5rem 1rem !important; text-align: center; color: #6c757d; }
 
-.empty-state {
-  padding: 2.5rem 1rem !important;
-  text-align: center;
-  color: #6c757d;
-}
-
-/* ======================================================
-   ASIGNACION MULTIPLE - PERSONAL
-====================================================== */
-
+/* ASIGNACION MULTIPLE: PERSONAL */
 .listado-personal-multiple {
-  background: #ffffff;
+  background: #fff;
   border: 1px solid #dce3eb;
   border-radius: 10px;
-
   max-height: 380px;
-
   overflow-y: auto;
 }
-
 .personal-multiple-item {
   display: flex;
   align-items: center;
-
   gap: 1rem;
   padding: 0.85rem 1rem;
-
   border-bottom: 1px solid #edf0f4;
-
   cursor: pointer;
-
   transition: background 0.2s ease;
-
-  &:last-child {
-    border-bottom: 0;
-  }
-
-  &:hover {
-    background: #f0f5fc;
-  }
-
-  .form-check-input {
-    flex-shrink: 0;
-    margin-top: 0;
-  }
-
-  &.personal-seleccionado {
-    background: #e8f1ff;
-    color: #174a89;
-  }
+  &:last-child { border-bottom: 0; }
+  &:hover { background: #f0f5fc; }
+  .form-check-input { flex-shrink: 0; margin-top: 0; }
+  &.personal-seleccionado { background: #e8f1ff; color: #174a89; }
 }
 
-/* ======================================================
-   ASIGNACION MULTIPLE - HORARIOS
-====================================================== */
-
+/* ASIGNACION MULTIPLE: HORARIOS */
 .opcion-horario-multiple {
   border: 1px solid #d5dce5;
-  background: #ffffff;
+  background: #fff;
   border-radius: 12px;
-
   padding: 1rem;
-
   display: flex;
   align-items: center;
   justify-content: center;
-
   gap: 0.75rem;
-
   cursor: pointer;
-
   transition: all 0.2s ease;
-
-  .form-check-input {
-    margin-top: 0;
-  }
-
-  &:hover {
-    border-color: #0d6efd;
-  }
-
-  &.horario-seleccionado {
-    background: #edf4ff;
-    border: 2px solid #0d6efd;
-    color: #0d47a1;
-  }
+  .form-check-input { margin-top: 0; }
+  &:hover { border-color: #0d6efd; }
+  &.horario-seleccionado { background: #edf4ff; border: 2px solid #0d6efd; color: #0d47a1; }
 }
 
-/* ======================================================
-   ASIGNACION MULTIPLE - DIAS
-====================================================== */
-
+/* ASIGNACION MULTIPLE: DIAS */
 .dias-multiple-grid {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 8px;
 }
-
 .dia-multiple-item {
-  background: #ffffff;
+  background: #fff;
   border: 1px solid #d5dce5;
   border-radius: 10px;
-
   padding: 0.65rem 0.25rem;
-
   text-align: center;
   cursor: pointer;
-
   overflow-wrap: anywhere;
-
-  small {
-    font-size: 0.7rem;
-  }
-
-  &.dia-multiple-seleccionado {
-    background: #e7f0ff;
-    border-color: #0d6efd;
-    color: #0d47a1;
-  }
-
-  &.dia-multiple-bloqueado {
-    background: #e9ecef;
-    color: #6c757d;
-    cursor: not-allowed;
-  }
-
-  &.dia-multiple-anulado {
-    background: #fff2f2;
-    border-color: #efb7ba;
-    color: #842029;
-    cursor: not-allowed;
-  }
+  small { font-size: 0.7rem; }
+  &.dia-multiple-seleccionado { background: #e7f0ff; border-color: #0d6efd; color: #0d47a1; }
+  &.dia-multiple-bloqueado { background: #e9ecef; color: #6c757d; cursor: not-allowed; }
 }
 
-/* ======================================================
-   ASIGNACION MULTIPLE - RESULTADOS
-====================================================== */
-
+/* ASIGNACION MULTIPLE: RESULTADOS */
 .resultado-multiple {
   padding: 1.25rem;
   border-radius: 12px;
   border: 1px solid transparent;
-
   text-align: center;
   height: 100%;
-
-  small {
-    font-weight: 600;
-  }
-
-  h3 {
-    margin: 0.5rem 0 0;
-    font-weight: 700;
-  }
+  small { font-weight: 600; }
+  h3 { margin: 0.5rem 0 0; font-weight: 700; }
 }
-
-.resultado-total {
-  background: #eaf2ff;
-  color: #0d47a1;
-  border-color: #cfe2ff;
-}
-
-.resultado-valido {
-  background: #e3f5ea;
-  color: #146c43;
-  border-color: #badbcc;
-}
-
-.resultado-omitido {
-  background: #fff5d8;
-  color: #997404;
-  border-color: #ffecb5;
-}
-
+.resultado-total { background: #eaf2ff; color: #0d47a1; border-color: #cfe2ff; }
+.resultado-valido { background: #e3f5ea; color: #146c43; border-color: #badbcc; }
+.resultado-omitido { background: #fff5d8; color: #997404; border-color: #ffecb5; }
 .tabla-omitidos {
   border: 1px solid #dee2e6;
   border-radius: 10px;
-
   max-height: 280px;
   overflow-y: auto;
-
-  thead {
-    position: sticky;
-    top: 0;
-    z-index: 1;
-  }
-
-  .badge {
-    white-space: normal;
-    text-align: left;
-  }
+  thead { position: sticky; top: 0; z-index: 1; }
+  .badge { white-space: normal; text-align: left; }
 }
 
-/* ======================================================
-   CARGANDO
-====================================================== */
-
+/* CARGANDO */
 .loading-overlay {
   position: fixed;
   inset: 0;
-
   background: rgba(15, 23, 42, 0.3);
-
   z-index: 1040;
-
   display: flex;
   align-items: center;
   justify-content: center;
 }
-
 .loading-box {
-  background: #ffffff;
+  background: #fff;
   border-radius: 16px;
   padding: 2rem 3rem;
-
   text-align: center;
-
   box-shadow: 0 8px 30px rgba(0, 0, 0, 0.15);
 }
 
-/* ======================================================
-   RESPONSIVE
-====================================================== */
-
+/* RESPONSIVE */
 @media (max-width: 1200px) {
-
-  .semana-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-
+  .semana-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
-
 @media (max-width: 768px) {
-
-  .semana-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .dias-multiple-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-
+  .semana-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dias-multiple-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (max-width: 420px) {
+  .semana-grid { grid-template-columns: 1fr; }
+  .dias-multiple-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 
-@media (max-width: 420px) {
+/* ADMINISTRACION DE PLANILLAS */
+.planilla-card {
+  border-left: 4px solid #0d6efd !important;
+  border-top: 1px solid #dce3eb !important;
+  border-right: 1px solid #dce3eb !important;
+  border-bottom: 1px solid #dce3eb !important;
 
-  .semana-grid {
-    grid-template-columns: 1fr;
+  .estado-planilla {
+    font-size: 0.78rem;
+    letter-spacing: 0.025em;
   }
 
-  .dias-multiple-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+  textarea {
+    resize: vertical;
+    min-height: 64px;
   }
+}
 
+.btn-guardar-planilla {
+  min-width: 190px;
+  padding: 0.65rem 1rem;
+}
+
+@media (max-width: 576px) {
+  .btn-guardar-planilla { width: 100%; }
+}
+
+/* CONFIRMACION DE LA PLANILLA SEMANAL */
+.btn-confirmar-planilla {
+  min-width: 190px;
+  padding: 0.65rem 1rem;
+}
+
+@media (max-width: 576px) {
+  .acciones-planilla,
+  .btn-confirmar-planilla {
+    width: 100%;
+  }
 }

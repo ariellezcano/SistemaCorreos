@@ -80,9 +80,8 @@ export interface HorarioSemanaServicio {
 
   turno: string;
 
-  horaDesde: string;
-
-  horaHasta: string;
+  horaDesde: string | null;
+  horaHasta: string | null;
 }
 
 export interface AsignacionServicio {
@@ -110,12 +109,12 @@ export interface AsignacionServicio {
 
   personalReemplazado: number | null;
 
+  finalizaDiaSiguiente?: boolean;
+
   observaciones: string | null;
 }
 
-export interface DiaServicioEdicion
-  extends DiaSemanaServicio {
-
+export interface DiaServicioEdicion extends DiaSemanaServicio {
   tipoDiaOriginal: string;
 
   asignaciones: AsignacionServicio[];
