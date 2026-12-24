@@ -63,6 +63,16 @@ export class AbmServiciosDtiComponent implements OnInit {
   // PERSISTENCIA DE PLANILLA
   guardando = false;
   exportandoPlanilla: 'pdf' | 'png' | null = null;
+  private claveSeleccionExportacion: string | null = null;
+  diasExportacion: string[] = [];
+
+  // HISTORIAL: vista independiente. Nunca reemplaza el editor semanal.
+  historialAbierto = false;
+  cargandoHistorial: 'LISTADO' | 'DETALLE' | null = null;
+  fechaHistorial = '';
+  historialVersiones: PlanillaServicio[] = [];
+  detalleHistorial: PlanillaServicioDetalle | null = null;
+  errorHistorial = '';
   faseCopiaSemana: 'PREVISUALIZANDO' | 'REVISION' | null = null;
   rol = '';
   faseConfirmacion: 'VALIDANDO' | 'REVISION' | 'CONFIRMANDO' | null = null;
@@ -127,7 +137,7 @@ export class AbmServiciosDtiComponent implements OnInit {
   get ocupado(): boolean {
     return this.cargando || this.guardando || this.aplicandoMultiple || this.gestionRectificacion ||
       this.faseConfirmacion !== null || this.faseCopiaSemana !== null ||
-      this.exportandoPlanilla !== null;
+      this.exportandoPlanilla !== null || this.cargandoHistorial !== null;
   }
 
   get soloLectura(): boolean {
@@ -137,7 +147,7 @@ export class AbmServiciosDtiComponent implements OnInit {
   }
 
   get puedeEditar(): boolean {
-    return !!this.semana && !this.soloLectura && !this.ocupado &&
+    return !!this.semana && !this.historialAbierto && !this.soloLectura && !this.ocupado &&
       !this.requiereRecargar;
   }
 
@@ -164,7 +174,7 @@ export class AbmServiciosDtiComponent implements OnInit {
   }
 
   get puedeIniciarRectificacion(): boolean {
-    return this.puedeOficializar && this.mostrandoVigente &&
+    return this.puedeOficializar && !this.historialAbierto && this.mostrandoVigente &&
       !this.rectificacionPendiente && !this.avisoRectificacion &&
       !this.requiereRecargar && !this.ocupado &&
       !!this.planilla?.controlVersion;
@@ -178,6 +188,7 @@ export class AbmServiciosDtiComponent implements OnInit {
 
   get motivoNoConfirmar(): string {
     if (!this.puedeOficializar) return 'No tiene permisos para confirmar.';
+    if (this.historialAbierto) return 'Cierre el historial para confirmar la planilla.';
     if (!this.planilla) return 'Primero guarde el borrador de la semana.';
     if (this.planilla.estado !== 'BORRADOR') return 'La planilla no es un borrador.';
     if (this.esRectificacion) {
@@ -367,19 +378,19 @@ export class AbmServiciosDtiComponent implements OnInit {
   }
 
   async continuarRectificacion(): Promise<void> {
-    if (!this.puedeOficializar || !this.mostrandoVigente ||
+    if (!this.puedeOficializar || this.historialAbierto || !this.mostrandoVigente ||
         !this.rectificacionPendiente || this.ocupado || this.requiereRecargar) return;
     await this.cargarSemana(this.fechaISO(this.planilla!.fechaDesde), true);
   }
 
   async volverPlanillaVigente(): Promise<void> {
-    if (!this.esRectificacion || this.ocupado) return;
+    if (!this.esRectificacion || this.historialAbierto || this.ocupado) return;
     if (!(await this.confirmarCambiosPendientes())) return;
     await this.cargarSemana(this.fechaISO(this.planilla!.fechaDesde), false);
   }
 
   async cancelarRectificacion(): Promise<void> {
-    if (!this.esRectificacion || !this.puedeOficializar ||
+    if (!this.esRectificacion || !this.puedeOficializar || this.historialAbierto ||
         this.ocupado || this.requiereRecargar || !this.planilla) return;
     const borrador = this.planilla;
     const fecha = this.fechaISO(borrador.fechaDesde);
@@ -492,6 +503,8 @@ export class AbmServiciosDtiComponent implements OnInit {
   }
 
   private async cargarSemana(fecha: string, abrirRectificacion = false): Promise<void> {
+    this.cerrarSeleccionExportacion();
+    this.limpiarHistorial();
     this.cargando = true;
     try {
       // Primero buscar el documento ya guardado.
@@ -1129,6 +1142,218 @@ export class AbmServiciosDtiComponent implements OnInit {
   }
 
   // ======================================================
+  // ETAPA 18: HISTORIAL DE PLANILLAS
+  // Consultar exclusivamente las instantáneas persistidas.
+  // ======================================================
+
+  get puedeAbrirHistorial(): boolean {
+    return this.puedeOficializar && !!this.semana &&
+      !this.historialAbierto && !this.ocupado;
+  }
+
+  async abrirHistorial(): Promise<void> {
+    if (!this.puedeAbrirHistorial || !this.semana) return;
+
+    this.cerrarSeleccionExportacion();
+    this.historialAbierto = true;
+    this.fechaHistorial = this.fechaISO(this.semana.fechaDesde);
+    await this.recargarHistorial();
+  }
+
+  cerrarHistorial(): void {
+    if (this.ocupado) return;
+    this.limpiarHistorial();
+  }
+
+  private limpiarHistorial(): void {
+    this.historialAbierto = false;
+    this.fechaHistorial = '';
+    this.historialVersiones = [];
+    this.detalleHistorial = null;
+    this.errorHistorial = '';
+    this.cargandoHistorial = null;
+  }
+
+  private invalidarHistorial(mensaje: string): void {
+    this.historialVersiones = [];
+    this.detalleHistorial = null;
+    this.errorHistorial = mensaje;
+  }
+
+  private cabeceraHistorialValida(p: PlanillaServicio, fecha: string): boolean {
+    if (!p || !Number.isInteger(p.idPlanillaServicio) || p.idPlanillaServicio <= 0 ||
+        !Number.isInteger(p.version) || p.version <= 0 || p.activo !== true ||
+        this.fechaISO(p.fechaDesde) !== fecha ||
+        this.fechaISO(p.fechaHasta) !== this.sumarDias(fecha, 6) ||
+        typeof p.controlVersion !== 'string' || !p.controlVersion) return false;
+
+    const confirmada = !!p.fechaConfirmacion && (p.usuarioConfirma ?? 0) > 0;
+    const noConfirmada = p.fechaConfirmacion == null && p.usuarioConfirma == null;
+    switch (p.estado) {
+      case 'CONFIRMADA': return p.vigente === true && confirmada;
+      case 'RECTIFICADA': return p.vigente === false && confirmada;
+      case 'BORRADOR':
+      case 'ANULADA': return p.vigente === false && noConfirmada;
+      default: return false;
+    }
+  }
+
+  private mismaVersionHistorial(a: PlanillaServicio, b: PlanillaServicio): boolean {
+    return a.idPlanillaServicio === b.idPlanillaServicio &&
+      a.version === b.version && a.controlVersion === b.controlVersion &&
+      a.estado === b.estado && a.vigente === b.vigente;
+  }
+
+  // Un resultado nuevo puede demostrar que el editor quedó desactualizado.
+  // No reemplazarlo ni borrar sus cambios: solicitar una nueva consulta.
+  private comprobarVigenciaEditorHistorial(versiones: PlanillaServicio[]): void {
+    if (!this.planilla) return;
+    const actual = versiones.find(v => v.idPlanillaServicio === this.planilla!.idPlanillaServicio);
+    if (!actual || !this.mismaVersionHistorial(actual, this.planilla)) {
+      this.requiereRecargar = true;
+    }
+  }
+
+  async recargarHistorial(): Promise<void> {
+    if (!this.historialAbierto || !this.puedeOficializar || this.ocupado ||
+        !this.fechaHistorial || !this.semana ||
+        this.fechaISO(this.semana.fechaDesde) !== this.fechaHistorial) return;
+
+    const fecha = this.fechaHistorial;
+    this.invalidarHistorial('');
+    this.cargandoHistorial = 'LISTADO';
+    try {
+      const resultado = this.resultadoApi(
+        await firstValueFrom(this.wsdl.listarVersiones(fecha))
+      );
+      if (!this.historialAbierto || this.fechaHistorial !== fecha || !this.puedeOficializar)
+        return;
+
+      if (resultado?.code !== '200' || !Array.isArray(resultado.data))
+        throw new Error(resultado?.message || 'No fue posible consultar el historial.');
+
+      const versiones = resultado.data as PlanillaServicio[];
+      if (versiones.some(p => !this.cabeceraHistorialValida(p, fecha)) ||
+          new Set(versiones.map(p => p.idPlanillaServicio)).size !== versiones.length ||
+          new Set(versiones.map(p => p.version)).size !== versiones.length ||
+          versiones.filter(p => p.vigente).length > 1)
+        throw new Error('La API devolvió un historial inconsistente. Actualice antes de consultar.');
+
+      this.historialVersiones = [...versiones].sort((a, b) => b.version - a.version);
+      this.comprobarVigenciaEditorHistorial(this.historialVersiones);
+    } catch (error: any) {
+      this.invalidarHistorial(this.errorApi(error, 'No fue posible consultar el historial.'));
+    } finally {
+      this.cargandoHistorial = null;
+    }
+  }
+
+  get historialVigente(): PlanillaServicio | null {
+    return this.historialVersiones.find(p => p.estado === 'CONFIRMADA' && p.vigente) || null;
+  }
+
+  estadoHistorialTexto(p: PlanillaServicio): string {
+    switch (p.estado) {
+      case 'CONFIRMADA': return 'VIGENTE';
+      case 'RECTIFICADA': return 'RECTIFICADA - NO VIGENTE';
+      case 'BORRADOR': return p.planillaAnterior != null
+        ? 'BORRADOR DE RECTIFICACIÓN' : 'BORRADOR';
+      case 'ANULADA': return 'ANULADA';
+      default: return p.estado;
+    }
+  }
+
+  origenVersionHistorial(p: PlanillaServicio): string {
+    if (p.planillaAnterior == null) return 'Versión inicial';
+    const anterior = this.historialVersiones.find(v => v.idPlanillaServicio === p.planillaAnterior);
+    return anterior ? 'Versión ' + anterior.version : 'Planilla N.º ' + p.planillaAnterior;
+  }
+
+  puedeConsultarVersionHistorial(p: PlanillaServicio): boolean {
+    return this.historialAbierto && this.puedeOficializar && !this.ocupado &&
+      this.historialVersiones.includes(p);
+  }
+
+  async consultarVersionHistorial(p: PlanillaServicio): Promise<void> {
+    if (!this.puedeConsultarVersionHistorial(p)) return;
+    const fecha = this.fechaHistorial;
+    this.detalleHistorial = null;
+    this.errorHistorial = '';
+    this.cargandoHistorial = 'DETALLE';
+
+    try {
+      const resultado = this.resultadoApi(
+        await firstValueFrom(this.wsdl.obtenerVersion(p.idPlanillaServicio))
+      );
+      if (!this.historialAbierto || this.fechaHistorial !== fecha || !this.puedeOficializar)
+        return;
+      if (resultado?.code !== '200' || !resultado.dato)
+        throw new Error(resultado?.message || 'No fue posible consultar la versión.');
+
+      const detalle: PlanillaServicioDetalle = resultado.dato;
+      this.validarPlanillaRecibida(detalle, fecha);
+
+      if (!this.cabeceraHistorialValida(detalle.planilla, fecha) ||
+          !this.mismaVersionHistorial(p, detalle.planilla)) {
+        if (this.planilla?.idPlanillaServicio === p.idPlanillaServicio)
+          this.requiereRecargar = true;
+        this.invalidarHistorial('La versión cambió desde la consulta del historial. Presione Actualizar historial.');
+        return;
+      }
+
+      if (detalle.dias.some(d => d.planillaServicio !== p.idPlanillaServicio ||
+          d.activo !== true || d.asignaciones.some(a => a.diaServicio !== d.idDiaServicio || a.activo !== true)))
+        throw new Error('El detalle recibido no corresponde a la versión solicitada.');
+
+      // Copia de consulta, sin llamar a incorporarBorrador ni a cargarSemana.
+      this.detalleHistorial = {
+        ...detalle,
+        dias: [...detalle.dias].sort((a, b) => this.fechaISO(a.fecha).localeCompare(this.fechaISO(b.fecha))),
+      };
+    } catch (error: any) {
+      if (error?.status === 404 || error?.status === 409) {
+        if (this.planilla?.idPlanillaServicio === p.idPlanillaServicio)
+          this.requiereRecargar = true;
+        this.invalidarHistorial('La versión ya no coincide con el historial consultado. Presione Actualizar historial.');
+      } else {
+        this.errorHistorial = this.errorApi(error, 'No fue posible consultar la versión.');
+      }
+    } finally {
+      this.cargandoHistorial = null;
+    }
+  }
+
+  cerrarDetalleHistorial(): void {
+    if (!this.ocupado) this.detalleHistorial = null;
+  }
+
+  get totalAsignacionesHistorial(): number {
+    return this.detalleHistorial?.dias.reduce((total, d) => total + d.asignaciones.length, 0) ?? 0;
+  }
+
+  nombreDiaHistorial(fecha: string): string {
+    return ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'][
+      new Date(this.fechaISO(fecha) + 'T00:00:00Z').getUTCDay()] || '';
+  }
+
+  horarioHistorial(a: DetalleServicio): string {
+    return (this.normalizarHora(a.horaDesde) || 'Inicio a determinar') + ' a ' +
+      (this.normalizarHora(a.horaHasta) || 'Fin a determinar') +
+      (a.finalizaDiaSiguiente ? ' DÍA SIGUIENTE' : '');
+  }
+
+  puedeExportarVersionHistorial(p: PlanillaServicio): boolean {
+    // Solo las filas de la consulta actual. No exportar versiones anuladas.
+    return this.puedeConsultarVersionHistorial(p) &&
+      (p.estado === 'CONFIRMADA' || p.estado === 'RECTIFICADA' || p.estado === 'BORRADOR');
+  }
+
+  async descargarVersionHistorial(p: PlanillaServicio, formato: 'pdf' | 'png'): Promise<void> {
+    if (!this.puedeExportarVersionHistorial(p)) return;
+    await this.descargarVersionGuardada(p, formato, undefined, true);
+  }
+
+  // ======================================================
   // EXPORTACION INSTITUCIONAL: PDF / PNG
   // ======================================================
 
@@ -1136,7 +1361,7 @@ export class AbmServiciosDtiComponent implements OnInit {
     const p = this.planilla;
 
     if (!p || !p.controlVersion || p.idPlanillaServicio <= 0 ||
-        this.ocupado || this.requiereRecargar || this.cambiosPendientes ||
+        this.ocupado || this.historialAbierto || this.requiereRecargar || this.cambiosPendientes ||
         !['DEVELOPER', 'MANAGER', 'ADMINISTRADOR'].includes(this.rol)) {
       return false;
     }
@@ -1153,18 +1378,98 @@ export class AbmServiciosDtiComponent implements OnInit {
     return false;
   }
 
+  // Seleccionar días es una operación de consulta, no una edición.
+  // Vincular la selección a la versión exacta para no mezclar semanas.
+  private get claveExportacionActual(): string | null {
+    const p = this.planilla;
+    return p && p.controlVersion
+      ? p.idPlanillaServicio + ':' + p.controlVersion
+      : null;
+  }
+
+  get seleccionExportacionVisible(): boolean {
+    return this.claveSeleccionExportacion !== null &&
+      this.claveSeleccionExportacion === this.claveExportacionActual;
+  }
+
+  get puedeDescargarDias(): boolean {
+    return this.puedeExportarPlanilla && this.seleccionExportacionVisible &&
+      this.diasExportacion.length >= 1 && this.diasExportacion.length <= 7 &&
+      new Set(this.diasExportacion).size === this.diasExportacion.length &&
+      this.diasExportacion.every(f => this.dias.some(d => this.fechaISO(d.fecha) === f));
+  }
+
+  alternarSeleccionExportacion(): void {
+    if (this.seleccionExportacionVisible) {
+      this.cerrarSeleccionExportacion();
+      return;
+    }
+
+    if (!this.puedeExportarPlanilla) return;
+
+    this.claveSeleccionExportacion = this.claveExportacionActual;
+    this.diasExportacion = [];
+  }
+
+  cerrarSeleccionExportacion(): void {
+    this.claveSeleccionExportacion = null;
+    this.diasExportacion = [];
+  }
+
+  diaSeleccionadoExportacion(fecha: string): boolean {
+    return this.diasExportacion.includes(this.fechaISO(fecha));
+  }
+
+  alternarDiaExportacion(fecha: string): void {
+    if (!this.puedeExportarPlanilla || !this.seleccionExportacionVisible) return;
+    const f = this.fechaISO(fecha);
+    if (!this.dias.some(d => this.fechaISO(d.fecha) === f)) return;
+
+    this.diasExportacion = this.diaSeleccionadoExportacion(f)
+      ? this.diasExportacion.filter(d => d !== f)
+      : [...this.diasExportacion, f].sort();
+  }
+
+  seleccionarTodosDiasExportacion(): void {
+    if (!this.puedeExportarPlanilla || !this.seleccionExportacionVisible) return;
+    this.diasExportacion = [...new Set(this.dias.map(d => this.fechaISO(d.fecha)))].sort();
+  }
+
+  limpiarDiasExportacion(): void {
+    if (!this.puedeExportarPlanilla || !this.seleccionExportacionVisible) return;
+    this.diasExportacion = [];
+  }
+
+  async descargarDiasSeleccionados(): Promise<void> {
+    if (!this.puedeDescargarDias) return;
+    await this.descargarArchivoPlanilla('png', [...this.diasExportacion].sort());
+  }
+
   async descargarPlanilla(formato: 'pdf' | 'png'): Promise<void> {
+    await this.descargarArchivoPlanilla(formato);
+  }
+
+  private async descargarArchivoPlanilla(
+    formato: 'pdf' | 'png', fechas?: string[]
+  ): Promise<void> {
     if (!this.puedeExportarPlanilla || !this.planilla) return;
 
-    const p = this.planilla;
+    await this.descargarVersionGuardada(this.planilla, formato, fechas, false);
+  }
+
+  private async descargarVersionGuardada(
+    p: PlanillaServicio, formato: 'pdf' | 'png', fechas: string[] | undefined,
+    desdeHistorial: boolean
+  ): Promise<void> {
     this.exportandoPlanilla = formato;
 
     try {
       // No enviar la planilla editable. El servidor recupera la versión
       // exacta almacenada utilizando ID y ROWVERSION.
-      const archivo = await firstValueFrom(this.wsdl.exportarPlanilla(
-        p.idPlanillaServicio, p.controlVersion, formato
-      ));
+      const archivo = await firstValueFrom(fechas
+        ? this.wsdl.exportarDiasPlanilla(p.idPlanillaServicio, p.controlVersion, fechas)
+        : this.wsdl.exportarPlanilla(p.idPlanillaServicio, p.controlVersion, formato)
+      );
 
       if (!(archivo instanceof Blob) || archivo.size === 0)
         throw new Error('El servidor devolvió un archivo vacío o inválido.');
@@ -1176,36 +1481,35 @@ export class AbmServiciosDtiComponent implements OnInit {
         extension = 'pdf';
       } else if (formato === 'png' && mime === 'image/png') {
         extension = 'png';
-      } else if (formato === 'png' && mime === 'application/zip') {
-        extension = 'zip';
       } else {
         throw new Error('El servidor no devolvió un archivo del formato solicitado.');
       }
 
       // La navegación y la edición permanecen bloqueadas durante la descarga.
       // Esta comprobación adicional evita asociar una respuesta a otra versión.
-      if (this.planilla?.idPlanillaServicio !== p.idPlanillaServicio ||
-          this.planilla?.controlVersion !== p.controlVersion)
-        throw new Error('Cambió la versión visible. Vuelva a solicitar el archivo.');
+      const sigueSeleccionada = desdeHistorial
+        ? this.historialAbierto && this.puedeOficializar &&
+          this.historialVersiones.includes(p)
+        : this.planilla?.idPlanillaServicio === p.idPlanillaServicio &&
+          this.planilla?.controlVersion === p.controlVersion;
+
+      if (!sigueSeleccionada)
+        throw new Error('Cambió la versión consultada. Vuelva a solicitar el archivo.');
 
       const sufijo = p.estado === 'BORRADOR' ? '_BORRADOR'
         : p.estado === 'RECTIFICADA' ? '_NO_VIGENTE' : '';
 
-      const nombre = 'Servicios_DTI_' +
+      const nombre = fechas
+        ? 'Servicios_DTI_EXTRACTO_' +
+          this.fechaISO(p.fechaDesde).replace(/-/g, '') + '_v' + p.version + '_' +
+          fechas.map(f => f.replace(/-/g, '')).join('_') + sufijo + '.png'
+        : 'Servicios_DTI_' +
         this.fechaISO(p.fechaDesde).replace(/-/g, '') + '_al_' +
         this.fechaISO(p.fechaHasta).replace(/-/g, '') +
         '_v' + p.version + sufijo + '.' + extension;
 
       this.iniciarDescargaPlanilla(archivo, nombre);
 
-      if (extension === 'zip') {
-        await Swal.fire({
-          title: 'Planilla de varias páginas',
-          text: 'La descarga contiene un ZIP con todas las páginas en PNG, numeradas y listas para compartir.',
-          icon: 'info',
-          confirmButtonText: 'Aceptar',
-        });
-      }
     } catch (error: any) {
       let mensaje = this.errorApi(error, 'No fue posible descargar la planilla.');
 
@@ -1219,7 +1523,14 @@ export class AbmServiciosDtiComponent implements OnInit {
         } catch { /* Se conserva el mensaje general. */ }
       }
 
-      if (error?.status === 409) this.requiereRecargar = true;
+      if (error?.status === 409 || (desdeHistorial && error?.status === 404)) {
+        if (!desdeHistorial || this.planilla?.idPlanillaServicio === p.idPlanillaServicio)
+          this.requiereRecargar = true;
+        if (desdeHistorial)
+          this.invalidarHistorial('La versión cambió. Presione Actualizar historial.');
+        else
+          this.cerrarSeleccionExportacion();
+      }
 
       await Swal.fire({
         title: 'No se pudo descargar',
@@ -1611,7 +1922,7 @@ export class AbmServiciosDtiComponent implements OnInit {
   }
 
   seleccionarDia(dia: DiaServicioPorHorario): void {
-    if (this.ocupado) return;
+    if (this.ocupado || this.historialAbierto) return;
     this.diaSeleccionado = dia;
     this.limpiarFormulario();
   }

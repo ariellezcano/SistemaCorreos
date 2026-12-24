@@ -7,9 +7,15 @@
       </h2>
       <p class="text-muted mb-0">Confección de la lista semanal del personal.</p>
     </div>
-    <button type="button" class="btn btn-outline-secondary" (click)="back()" [disabled]="ocupado">
-      <i class="bi bi-arrow-left me-2"></i> Volver al panel
-    </button>
+    <div class="d-flex flex-wrap gap-2">
+      <button type="button" class="btn btn-outline-primary" *ngIf="puedeOficializar && semana && !historialAbierto"
+        (click)="abrirHistorial()" [disabled]="!puedeAbrirHistorial">
+        <i class="bi bi-clock-history me-2"></i> Historial de planillas
+      </button>
+      <button type="button" class="btn btn-outline-secondary" (click)="back()" [disabled]="ocupado">
+        <i class="bi bi-arrow-left me-2"></i> Volver al panel
+      </button>
+    </div>
   </div>
 
   <!-- SELECCION DE SEMANA -->
@@ -45,7 +51,212 @@
     </div>
   </div>
 
-  <div *ngIf="semana as datos">
+  <!-- HISTORIAL INDEPENDIENTE DE LA PLANILLA EN EDICIÓN -->
+  <section *ngIf="historialAbierto && puedeOficializar" class="card shadow-sm border-0 rounded-4 mb-4">
+    <div class="card-body p-4">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+        <div>
+          <h5 class="fw-bold text-primary mb-1">
+            <i class="bi bi-clock-history me-2"></i> Historial de planillas
+          </h5>
+          <div class="small text-muted">
+            {{ fechaTexto(fechaHistorial) }} al {{ fechaTexto(sumarDias(fechaHistorial, 6)) }}
+          </div>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+          <button type="button" class="btn btn-outline-primary" (click)="recargarHistorial()" [disabled]="ocupado">
+            <i class="bi bi-arrow-clockwise me-1"></i> Actualizar historial
+          </button>
+          <button type="button" class="btn btn-outline-secondary" (click)="cerrarHistorial()" [disabled]="ocupado">
+            <i class="bi bi-arrow-left me-1"></i> Volver a la planilla
+          </button>
+        </div>
+      </div>
+
+      <div class="alert alert-warning py-2" *ngIf="cambiosPendientes">
+        <i class="bi bi-exclamation-triangle me-1"></i>
+        Tenés cambios sin guardar en el editor. Se conservan al consultar el historial;
+        las descargas utilizan exclusivamente las versiones guardadas.
+      </div>
+      <div class="alert alert-warning py-2" *ngIf="requiereRecargar">
+        La planilla del editor requiere una nueva consulta. Al volver, actualizá la semana antes de continuar.
+      </div>
+      <div class="alert alert-danger" role="alert" *ngIf="errorHistorial">
+        {{ errorHistorial }}
+      </div>
+
+      <div class="d-flex flex-wrap align-items-center gap-2 mb-3" *ngIf="historialVersiones.length">
+        <span class="badge bg-primary">{{ historialVersiones.length }} versión(es)</span>
+        <span class="badge bg-success" *ngIf="historialVigente as vigente">
+          Oficial vigente: versión {{ vigente.version }}
+        </span>
+        <span class="badge bg-secondary" *ngIf="!historialVigente">Sin planilla oficial vigente</span>
+      </div>
+
+      <div class="table-responsive" *ngIf="historialVersiones.length">
+        <table class="table table-hover align-middle mb-0">
+          <thead class="table-light">
+            <tr>
+              <th scope="col">Versión</th>
+              <th scope="col">Estado</th>
+              <th scope="col">Origen</th>
+              <th scope="col">Creación / modificación</th>
+              <th scope="col">Confirmación</th>
+              <th scope="col">Motivo de rectificación</th>
+              <th scope="col">Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let p of historialVersiones"
+              [class.table-primary]="detalleHistorial?.planilla?.idPlanillaServicio === p.idPlanillaServicio">
+              <td>
+                <strong class="text-primary text-nowrap">Versión {{ p.version }}</strong>
+                <small class="d-block text-muted">Planilla N.º {{ p.idPlanillaServicio }}</small>
+              </td>
+              <td>
+                <span class="badge text-wrap" [ngClass]="{
+                  'bg-success': p.estado === 'CONFIRMADA',
+                  'bg-secondary': p.estado === 'RECTIFICADA',
+                  'bg-warning text-dark': p.estado === 'BORRADOR',
+                  'bg-danger': p.estado === 'ANULADA'
+                }">{{ estadoHistorialTexto(p) }}</span>
+              </td>
+              <td>{{ origenVersionHistorial(p) }}</td>
+              <td class="small">
+                <div class="text-nowrap">{{ fechaHoraTexto(p.fechaCreacion) }}</div>
+                <div class="text-muted">Creó: usuario N.º {{ p.usuarioCrea }}</div>
+                <ng-container *ngIf="p.fechaModificacion">
+                  <div class="text-nowrap mt-1">{{ fechaHoraTexto(p.fechaModificacion) }}</div>
+                  <div class="text-muted">Modificó: usuario N.º {{ p.usuarioModifica ?? '—' }}</div>
+                </ng-container>
+              </td>
+              <td class="small">
+                <ng-container *ngIf="p.fechaConfirmacion; else sinConfirmacionHistorial">
+                  <div class="text-nowrap">{{ fechaHoraTexto(p.fechaConfirmacion) }}</div>
+                  <div class="text-muted">Usuario N.º {{ p.usuarioConfirma }}</div>
+                </ng-container>
+                <ng-template #sinConfirmacionHistorial>Sin confirmar</ng-template>
+              </td>
+              <td class="small" style="min-width: 160px; max-width: 310px; overflow-wrap: anywhere;">
+                {{ p.motivoRectificacion || '—' }}
+              </td>
+              <td>
+                <div class="d-flex flex-wrap gap-1" style="min-width: 170px;">
+                  <button type="button" class="btn btn-sm btn-outline-primary" (click)="consultarVersionHistorial(p)"
+                    [disabled]="!puedeConsultarVersionHistorial(p)" [attr.aria-label]="'Consultar versión ' + p.version">
+                    <i class="bi bi-eye me-1"></i> Ver
+                  </button>
+                  <ng-container *ngIf="p.estado !== 'ANULADA'">
+                    <button type="button" class="btn btn-sm btn-outline-danger" (click)="descargarVersionHistorial(p, 'pdf')"
+                      [disabled]="!puedeExportarVersionHistorial(p)" [attr.aria-label]="'Descargar versión ' + p.version + ' en PDF'">
+                      PDF
+                    </button>
+                    <button type="button" class="btn btn-sm btn-outline-success" (click)="descargarVersionHistorial(p, 'png')"
+                      [disabled]="!puedeExportarVersionHistorial(p)" [attr.aria-label]="'Descargar versión ' + p.version + ' en PNG'">
+                      PNG
+                    </button>
+                  </ng-container>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="text-center text-muted py-4" *ngIf="!historialVersiones.length && !errorHistorial && !cargandoHistorial">
+        <i class="bi bi-folder2-open fs-3 d-block mb-2"></i>
+        No hay versiones almacenadas para esta semana.
+      </div>
+
+      <!-- La versión seleccionada jamás se asigna a this.planilla ni a this.dias. -->
+      <div class="border rounded-3 mt-4 p-3" *ngIf="detalleHistorial as historial">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+          <div>
+            <h6 class="fw-bold text-primary mb-1">
+              <i class="bi bi-file-earmark-text me-2"></i> Versión {{ historial.planilla.version }}
+              · Planilla N.º {{ historial.planilla.idPlanillaServicio }}
+            </h6>
+            <span class="badge bg-secondary me-2"><i class="bi bi-lock-fill me-1"></i> SOLO CONSULTA</span>
+            <span class="badge" [ngClass]="{
+              'bg-success': historial.planilla.estado === 'CONFIRMADA',
+              'bg-secondary': historial.planilla.estado === 'RECTIFICADA',
+              'bg-warning text-dark': historial.planilla.estado === 'BORRADOR',
+              'bg-danger': historial.planilla.estado === 'ANULADA'
+            }">{{ estadoHistorialTexto(historial.planilla) }}</span>
+          </div>
+          <button type="button" class="btn btn-sm btn-outline-secondary" (click)="cerrarDetalleHistorial()" [disabled]="ocupado">
+            Cerrar detalle
+          </button>
+        </div>
+        <div class="row g-2 mb-3 small">
+          <div class="col-md-4"><strong>Origen:</strong> {{ origenVersionHistorial(historial.planilla) }}</div>
+          <div class="col-md-4"><strong>Asignaciones:</strong> {{ totalAsignacionesHistorial }}</div>
+          <div class="col-md-4"><strong>Usuario creador:</strong> N.º {{ historial.planilla.usuarioCrea }}</div>
+          <div class="col-12" *ngIf="historial.planilla.motivoRectificacion">
+            <strong>Motivo de rectificación:</strong> {{ historial.planilla.motivoRectificacion }}
+          </div>
+          <div class="col-12" *ngIf="historial.planilla.observaciones">
+            <strong>Observaciones:</strong> {{ historial.planilla.observaciones }}
+          </div>
+        </div>
+        <div class="border rounded-3 mb-3 overflow-hidden" *ngFor="let dia of historial.dias">
+          <div class="bg-light border-bottom px-3 py-2">
+            <div class="d-flex flex-wrap align-items-center gap-2">
+              <strong>{{ nombreDiaHistorial(dia.fecha) }} {{ fechaTexto(dia.fecha) }}</strong>
+              <span class="badge bg-primary" *ngIf="dia.nombreGrupo">{{ dia.nombreGrupo }}</span>
+              <span class="badge bg-danger" *ngIf="dia.turnoAnulado">ROTACIÓN ANULADA</span>
+              <span class="small text-muted" *ngIf="dia.descripcion">{{ dia.descripcion }}</span>
+            </div>
+            <div class="small text-muted mt-1">
+              Mañana: {{ dia.modalidadManana }} · Tarde: {{ dia.modalidadTarde }}
+              <span *ngIf="dia.motivoAnulacion"> · {{ dia.motivoAnulacion }}</span>
+            </div>
+          </div>
+          <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0">
+              <thead>
+                <tr>
+                  <th scope="col" class="ps-3">Personal</th>
+                  <th scope="col">Turno / servicio</th>
+                  <th scope="col">Horario</th>
+                  <th scope="col">Detalle</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr *ngFor="let a of dia.asignaciones" [class.table-info]="a.tipoServicio === 'ESPECIAL'">
+                  <td class="ps-3">
+                    <strong>{{ a.apellidoPersonal }} {{ a.nombrePersonal }}</strong>
+                    <small class="d-block text-muted">{{ a.jerarquiaPersonal }}<span *ngIf="a.plazaPersonal"> · Plaza {{ a.plazaPersonal }}</span></small>
+                  </td>
+                  <td>
+                    <div>{{ a.turno === 'MANANA' ? 'MAÑANA' : a.turno === 'TARDE' ? 'TARDE' : 'SIN FRANJA' }}</div>
+                    <span class="badge" [ngClass]="a.tipoServicio === 'ESPECIAL' ? 'bg-info text-dark' : 'bg-secondary'">{{ a.tipoServicio }}</span>
+                  </td>
+                  <td class="small text-nowrap">{{ horarioHistorial(a) }}</td>
+                  <td class="small" style="min-width: 140px; overflow-wrap: anywhere;">
+                    <div *ngIf="a.descripcion">{{ a.descripcion }}</div>
+                    <div *ngIf="a.esReemplazo">Reemplaza a personal N.º {{ a.personalReemplazado ?? '—' }}</div>
+                    <div *ngIf="a.observaciones">{{ a.observaciones }}</div>
+                    <span *ngIf="!a.descripcion && !a.esReemplazo && !a.observaciones">—</span>
+                  </td>
+                </tr>
+                <tr *ngIf="!dia.asignaciones.length">
+                  <td colspan="4" class="text-center text-muted py-3">Sin asignaciones guardadas.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <p class="small text-muted mt-3 mb-0">
+        Las versiones rectificadas se descargan como no vigentes. Los borradores no llevan firma ni sello.
+        Las versiones anuladas solo pueden consultarse.
+      </p>
+    </div>
+  </section>
+
+  <div *ngIf="semana as datos" [hidden]="historialAbierto">
     <!-- INDICADORES -->
     <div class="row g-3 mb-4">
       <div class="col-sm-6 col-xl-3">
@@ -134,6 +345,12 @@
                 (click)="descargarPlanilla('png')" [disabled]="!puedeExportarPlanilla">
                 <i class="bi bi-file-earmark-image-fill me-2"></i> Descargar PNG
               </button>
+              <button type="button" class="btn btn-outline-primary"
+                (click)="alternarSeleccionExportacion()" [disabled]="!puedeExportarPlanilla"
+                [attr.aria-expanded]="seleccionExportacionVisible"
+                aria-controls="panelExportarDias">
+                <i class="bi bi-calendar-check me-2"></i> Descargar días
+              </button>
             </ng-container>
             <button type="button" class="btn btn-outline-primary"
               *ngIf="!soloLectura && !esRectificacion"
@@ -181,8 +398,63 @@
           Las descargas del borrador se identifican como no oficiales y no incluyen firma ni sello.
         </p>
         <p class="small text-muted mt-3 mb-0" *ngIf="planilla">
-          Si el documento tiene varias páginas, la opción PNG descarga todas las imágenes en un ZIP.
+          PDF y PNG: planilla completa en una única hoja A4 vertical.
         </p>
+
+        <!-- EXTRACTO PNG DE DÍAS SELECCIONADOS -->
+        <div class="border rounded-3 bg-light p-3 mt-3"
+          id="panelExportarDias" *ngIf="seleccionExportacionVisible">
+          <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+            <div>
+              <h6 class="fw-bold text-primary mb-1">
+                <i class="bi bi-calendar-check me-2"></i> Descargar días seleccionados
+              </h6>
+              <small class="text-muted">La imagen incluirá solo los días marcados, en orden cronológico.</small>
+            </div>
+            <button type="button" class="btn btn-sm btn-outline-secondary"
+              (click)="cerrarSeleccionExportacion()" [disabled]="ocupado">
+              Cerrar
+            </button>
+          </div>
+
+          <div class="row g-2 mt-1">
+            <div class="col-6 col-sm-4 col-md-3 col-xl" *ngFor="let dia of dias">
+              <label class="border rounded-3 bg-white d-flex align-items-start gap-2 p-2 h-100"
+                [class.border-primary]="diaSeleccionadoExportacion(dia.fecha)">
+                <input type="checkbox" class="form-check-input flex-shrink-0 mt-1"
+                  [checked]="diaSeleccionadoExportacion(dia.fecha)"
+                  (change)="alternarDiaExportacion(dia.fecha)"
+                  [disabled]="!puedeExportarPlanilla">
+                <span>
+                  <span class="d-block fw-semibold small">{{ dia.nombreDia }}</span>
+                  <span class="d-block small text-muted">{{ fechaTexto(dia.fecha) }}</span>
+                </span>
+              </label>
+            </div>
+          </div>
+
+          <div class="d-flex flex-wrap align-items-center gap-2 mt-3">
+            <button type="button" class="btn btn-outline-primary btn-sm"
+              (click)="seleccionarTodosDiasExportacion()" [disabled]="!puedeExportarPlanilla">
+              Marcar todos
+            </button>
+            <button type="button" class="btn btn-outline-secondary btn-sm"
+              (click)="limpiarDiasExportacion()"
+              [disabled]="!puedeExportarPlanilla || diasExportacion.length === 0">
+              Desmarcar todos
+            </button>
+            <span class="small text-muted" role="status">{{ diasExportacion.length }} día(s) seleccionado(s)</span>
+            <button type="button" class="btn btn-success ms-sm-auto"
+              (click)="descargarDiasSeleccionados()" [disabled]="!puedeDescargarDias">
+              <i class="bi bi-file-earmark-image-fill me-2"></i> Descargar extracto PNG
+            </button>
+          </div>
+
+          <div class="small text-muted mt-2">
+            Extracto de la versión guardada, con altura ajustada a los días elegidos.
+            Los borradores se descargan sin firma ni sello.
+          </div>
+        </div>
 
         <div class="rectificacion-panel mt-3" *ngIf="esRectificacion && planillaVigente as vigente">
           <div class="d-flex flex-wrap align-items-center gap-2">
@@ -766,7 +1038,7 @@
 
   <!-- CARGANDO -->
   <div class="loading-overlay"
-    *ngIf="cargando || guardando || exportandoPlanilla !== null || faseCopiaSemana === 'PREVISUALIZANDO' || operacionRectificacion !== null || faseConfirmacion === 'VALIDANDO' || faseConfirmacion === 'CONFIRMANDO'">
+    *ngIf="cargando || guardando || exportandoPlanilla !== null || cargandoHistorial !== null || faseCopiaSemana === 'PREVISUALIZANDO' || operacionRectificacion !== null || faseConfirmacion === 'VALIDANDO' || faseConfirmacion === 'CONFIRMANDO'">
     <div class="loading-box" role="status">
       <div class="spinner-border text-primary mb-3"></div>
       <div *ngIf="faseConfirmacion === 'VALIDANDO'; else otraOperacion">Validando planilla semanal...</div>
@@ -774,7 +1046,7 @@
         <div *ngIf="faseConfirmacion === 'CONFIRMANDO'; else operacionAnterior">Confirmando planilla semanal...</div>
       </ng-template>
       <ng-template #operacionAnterior>
-        <div>{{ exportandoPlanilla ? 'Generando archivo ' + exportandoPlanilla.toUpperCase() + '...' : faseCopiaSemana === 'PREVISUALIZANDO' ? 'Comprobando asignaciones de la semana anterior...' : operacionRectificacion === 'INICIANDO' ? 'Creando borrador de rectificación...' : operacionRectificacion === 'CANCELANDO' ? 'Cancelando rectificación...' : guardando ? 'Guardando planilla semanal...' : 'Consultando semana de servicios...' }}</div>
+        <div>{{ exportandoPlanilla ? 'Generando archivo ' + exportandoPlanilla.toUpperCase() + '...' : cargandoHistorial === 'LISTADO' ? 'Consultando historial de planillas...' : cargandoHistorial === 'DETALLE' ? 'Consultando versión guardada...' : faseCopiaSemana === 'PREVISUALIZANDO' ? 'Comprobando asignaciones de la semana anterior...' : operacionRectificacion === 'INICIANDO' ? 'Creando borrador de rectificación...' : operacionRectificacion === 'CANCELANDO' ? 'Cancelando rectificación...' : guardando ? 'Guardando planilla semanal...' : 'Consultando semana de servicios...' }}</div>
       </ng-template>
     </div>
   </div>

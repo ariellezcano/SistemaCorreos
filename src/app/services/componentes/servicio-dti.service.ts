@@ -163,6 +163,24 @@ export class ServicioDTIService {
     );
   }
 
+  exportarDiasPlanilla(
+    idPlanillaServicio: number,
+    controlVersion: string,
+    fechas: string[]
+  ): Observable<Blob> {
+    let params = new HttpParams().set('controlVersion', controlVersion);
+
+    // HttpParams es inmutable; enviar un parámetro por fecha.
+    for (const fecha of fechas) {
+      params = params.append('fechas', fecha);
+    }
+
+    return this.http.get(
+      `${this.api}/ExportarDias/${idPlanillaServicio}/png`,
+      { params, responseType: 'blob' }
+    );
+  }
+
   listarVersiones(fechaDesde: string): Observable<Results<PlanillaServicio>> {
     const params = new HttpParams().set('fechaDesde', fechaDesde);
     return this.http.get<Results<PlanillaServicio>>(
