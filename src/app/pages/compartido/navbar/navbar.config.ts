@@ -127,30 +127,6 @@ export const NAVBAR_CONFIG: Record<string, NavbarConfig> = {
         label: 'Panel de Personal',
         route: '/pages/panel_personal',
       },
-      // {
-      //   label: 'Personal Policial',
-      //   route: '/pages/lst_personal_dti',
-      // },
-      // {
-      //   label: 'Licencias',
-      //   route: '/pages/lst_licencias',
-      // },
-      // {
-      //   label: 'Grupos de turno',
-      //   route: '/pages/abm_grupos_turno',
-      // },
-      // {
-      //   label: 'Configuración de servicios',
-      //   route: '/pages/abm_configuracion_servicio',
-      // },
-      // {
-      //   label: 'Rotación de turnos',
-      //   route: '/pages/abm_rotacion_turno',
-      // },
-      // {
-      //   label: 'Servicios DTI',
-      //   route: '/pages/abm_servicios_dti',
-      // },
     ],
   },
 
@@ -161,7 +137,10 @@ export const NAVBAR_CONFIG: Record<string, NavbarConfig> = {
         label: 'Panel de Personal',
         route: '/pages/panel_personal',
       },
-
+      {
+        label: 'Grupos de Turno',
+        route: '/pages/abm_grupos_turno',
+      },
       {
         label: 'Configuración de servicios',
         route: '/pages/abm_configuracion_servicio',

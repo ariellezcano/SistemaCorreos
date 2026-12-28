@@ -48,6 +48,196 @@ interface ResumenMultiple {
   avisos: { fecha: string; personal: string; motivo: string }[];
 }
 
+// ======================================================
+// ETAPA 19: COMPARACIÓN DE INSTANTÁNEAS (SOLO LECTURA)
+// ======================================================
+
+type ValorComparacion = string | number | boolean | null;
+interface CampoValorComparacion {
+  campo: string;
+  valor: ValorComparacion;
+}
+interface CambioCampoComparacion {
+  campo: string;
+  anterior: string;
+  nuevo: string;
+}
+interface CambioServicioComparacion {
+  tipo: 'AGREGADO' | 'QUITADO' | 'MODIFICADO';
+  antes: DetalleServicio | null;
+  despues: DetalleServicio | null;
+  campos: CambioCampoComparacion[];
+}
+interface DiaComparacion {
+  fecha: string;
+  contexto: CambioCampoComparacion[];
+  servicios: CambioServicioComparacion[];
+  ambiguos: number;
+}
+interface ResultadoComparacionPlanillas {
+  base: PlanillaServicio;
+  nueva: PlanillaServicio;
+  dias: DiaComparacion[];
+  generales: CambioCampoComparacion[];
+  agregados: number;
+  quitados: number;
+  modificados: number;
+  diasConContexto: number;
+  ambiguos: number;
+}
+
+function textoGuardado(valor: string | null | undefined): string | null {
+  return valor?.trim() || null;
+}
+
+function horaComparacion(valor: string | null | undefined): string | null {
+  const texto = textoGuardado(valor);
+  if (!texto) return null;
+  const partes = /^(\d{1,2}):(\d{2})(?::(\d{2})(?:\.(\d+))?)?$/.exec(texto);
+  if (!partes) return texto;
+  const fraccion = (partes[4] || '').replace(/0+$/, '');
+  return partes[1].padStart(2, '0') + ':' + partes[2] + ':' +
+    (partes[3] || '00') + (fraccion ? '.' + fraccion : '');
+}
+
+function valorVisibleComparacion(valor: ValorComparacion): string {
+  if (valor === null) return '—';
+  if (typeof valor === 'boolean') return valor ? 'Sí' : 'No';
+  return String(valor);
+}
+
+function camposDistintos(
+  a: CampoValorComparacion[], b: CampoValorComparacion[]
+): CambioCampoComparacion[] {
+  const cambios: CambioCampoComparacion[] = [];
+  a.forEach((campo, i) => {
+    if (campo.valor !== b[i].valor) cambios.push({
+      campo: campo.campo,
+      anterior: valorVisibleComparacion(campo.valor),
+      nuevo: valorVisibleComparacion(b[i].valor),
+    });
+  });
+  return cambios;
+}
+
+function camposServicio(a: DetalleServicio): CampoValorComparacion[] {
+  // No comparar idDetalleServicio ni diaServicio: una nueva versión
+  // genera otros IDs. El personal sí identifica a la persona asignada.
+  return [
+    { campo: 'Personal N.º', valor: a.personal },
+    { campo: 'Tipo de servicio', valor: a.tipoServicio },
+    { campo: 'Turno', valor: a.turno === 'MANANA' ? 'MAÑANA' : (a.turno ?? null) },
+    { campo: 'Hora de inicio', valor: horaComparacion(a.horaDesde) },
+    { campo: 'Hora de finalización', valor: horaComparacion(a.horaHasta) },
+    { campo: 'Finaliza día siguiente', valor: a.finalizaDiaSiguiente === true },
+    { campo: 'Descripción', valor: textoGuardado(a.descripcion) },
+    { campo: 'Es reemplazo', valor: a.esReemplazo === true },
+    { campo: 'Personal reemplazado N.º', valor: a.personalReemplazado ?? null },
+    { campo: 'Observaciones', valor: textoGuardado(a.observaciones) },
+    { campo: 'Apellido registrado', valor: textoGuardado(a.apellidoPersonal) },
+    { campo: 'Nombre registrado', valor: textoGuardado(a.nombrePersonal) },
+    { campo: 'Jerarquía registrada', valor: textoGuardado(a.jerarquiaPersonal) },
+    { campo: 'Plaza registrada', valor: textoGuardado(a.plazaPersonal) },
+  ];
+}
+
+function camposDiaComparacion(d: DiaServicio): CampoValorComparacion[] {
+  return [
+    { campo: 'Tipo de día', valor: d.tipoDia },
+    { campo: 'Modalidad mañana', valor: d.modalidadManana },
+    { campo: 'Modalidad tarde', valor: d.modalidadTarde },
+    { campo: 'Grupo', valor: textoGuardado(d.nombreGrupo) },
+    { campo: 'Grupo N.º', valor: d.grupoTurno ?? null },
+    { campo: 'Rotación N.º', valor: d.rotacionTurno ?? null },
+    { campo: 'Calendario inhábil N.º', valor: d.calendarioInhabil ?? null },
+    { campo: 'Descripción del día', valor: textoGuardado(d.descripcion) },
+    { campo: 'Rotación anulada', valor: d.turnoAnulado === true },
+    { campo: 'Motivo de anulación de rotación', valor: textoGuardado(d.motivoAnulacion) },
+  ];
+}
+
+function compararServiciosDia(
+  anteriores: DetalleServicio[], nuevos: DetalleServicio[]
+): { servicios: CambioServicioComparacion[]; ambiguos: number } {
+  const clave = (a: DetalleServicio) => JSON.stringify(camposServicio(a).map(c => c.valor));
+  // Cancelar coincidencias exactas como multiconjunto, no como Set:
+  // dos asignaciones iguales no cuentan como una sola.
+  const disponibles = new Map<string, DetalleServicio[]>();
+  for (const a of nuevos) {
+    const k = clave(a);
+    const grupo = disponibles.get(k) || [];
+    grupo.push(a);
+    disponibles.set(k, grupo);
+  }
+  const bajas: DetalleServicio[] = [];
+  for (const a of anteriores) {
+    const grupo = disponibles.get(clave(a));
+    if (grupo?.length) grupo.pop();
+    else bajas.push(a);
+  }
+  const altas: DetalleServicio[] = [];
+  disponibles.forEach(grupo => altas.push(...grupo));
+
+  const servicios: CambioServicioComparacion[] = [];
+  let ambiguos = 0;
+  const personas = [...new Set([...bajas, ...altas].map(a => a.personal))].sort((a, b) => a - b);
+  for (const personal of personas) {
+    const a = bajas.filter(x => x.personal === personal);
+    const b = altas.filter(x => x.personal === personal);
+
+    // Sin ID de continuidad entre versiones, solo inferir una modificación
+    // cuando queda una única asignación distinta de cada lado para esa
+    // persona y fecha. Si hay múltiples alternativas, mostrar bajas/altas
+    // sin inventar un vínculo. Cambiar de persona es siempre baja y alta.
+    if (a.length === 1 && b.length === 1) {
+      servicios.push({
+        tipo: 'MODIFICADO', antes: a[0], despues: b[0],
+        campos: camposDistintos(camposServicio(a[0]), camposServicio(b[0])),
+      });
+      continue;
+    }
+    if (a.length && b.length) ambiguos++;
+    for (const antes of a)
+      servicios.push({ tipo: 'QUITADO', antes, despues: null, campos: [] });
+    for (const despues of b)
+      servicios.push({ tipo: 'AGREGADO', antes: null, despues, campos: [] });
+  }
+  return { servicios, ambiguos };
+}
+
+function compararPlanillasGuardadas(
+  base: PlanillaServicioDetalle, nueva: PlanillaServicioDetalle
+): ResultadoComparacionPlanillas {
+  const resultado: ResultadoComparacionPlanillas = {
+    base: base.planilla, nueva: nueva.planilla, dias: [],
+    generales: camposDistintos(
+      [{ campo: 'Observaciones de la planilla', valor: textoGuardado(base.planilla.observaciones) }],
+      [{ campo: 'Observaciones de la planilla', valor: textoGuardado(nueva.planilla.observaciones) }]
+    ),
+    agregados: 0, quitados: 0, modificados: 0, diasConContexto: 0, ambiguos: 0,
+  };
+  const fechaISO = (fecha: string) => String(fecha).substring(0, 10);
+  const diasBase = new Map<string, DiaServicio>();
+  base.dias.forEach(d => diasBase.set(fechaISO(d.fecha), d));
+  for (const d of [...nueva.dias].sort((a, b) => fechaISO(a.fecha).localeCompare(fechaISO(b.fecha)))) {
+    const fecha = fechaISO(d.fecha);
+    const anterior = diasBase.get(fecha);
+    if (!anterior) throw new Error('Las versiones no contienen las mismas fechas.');
+    const contexto = camposDistintos(camposDiaComparacion(anterior), camposDiaComparacion(d));
+    const { servicios, ambiguos } = compararServiciosDia(anterior.asignaciones, d.asignaciones);
+    if (!contexto.length && !servicios.length) continue;
+    resultado.dias.push({ fecha, contexto, servicios, ambiguos });
+    if (contexto.length) resultado.diasConContexto++;
+    resultado.ambiguos += ambiguos;
+    for (const s of servicios) {
+      if (s.tipo === 'AGREGADO') resultado.agregados++;
+      else if (s.tipo === 'QUITADO') resultado.quitados++;
+      else resultado.modificados++;
+    }
+  }
+  return resultado;
+}
+
 @Component({
   selector: 'app-abm-servicios-dti',
   templateUrl: './abm-servicios-dti.component.html',
@@ -68,11 +258,17 @@ export class AbmServiciosDtiComponent implements OnInit {
 
   // HISTORIAL: vista independiente. Nunca reemplaza el editor semanal.
   historialAbierto = false;
-  cargandoHistorial: 'LISTADO' | 'DETALLE' | null = null;
+  cargandoHistorial: 'LISTADO' | 'DETALLE' | 'COMPARACION' | null = null;
   fechaHistorial = '';
   historialVersiones: PlanillaServicio[] = [];
   detalleHistorial: PlanillaServicioDetalle | null = null;
   errorHistorial = '';
+  comparacionAbierta = false;
+  idBaseComparacion: number | null = null;
+  idNuevaComparacion: number | null = null;
+  comparacionResultado: ResultadoComparacionPlanillas | null = null;
+  errorComparacion = '';
+
   faseCopiaSemana: 'PREVISUALIZANDO' | 'REVISION' | null = null;
   rol = '';
   faseConfirmacion: 'VALIDANDO' | 'REVISION' | 'CONFIRMANDO' | null = null;
@@ -1166,6 +1362,7 @@ export class AbmServiciosDtiComponent implements OnInit {
   }
 
   private limpiarHistorial(): void {
+    this.limpiarComparacion();
     this.historialAbierto = false;
     this.fechaHistorial = '';
     this.historialVersiones = [];
@@ -1175,6 +1372,7 @@ export class AbmServiciosDtiComponent implements OnInit {
   }
 
   private invalidarHistorial(mensaje: string): void {
+    this.limpiarComparacion();
     this.historialVersiones = [];
     this.detalleHistorial = null;
     this.errorHistorial = mensaje;
@@ -1276,6 +1474,7 @@ export class AbmServiciosDtiComponent implements OnInit {
 
   async consultarVersionHistorial(p: PlanillaServicio): Promise<void> {
     if (!this.puedeConsultarVersionHistorial(p)) return;
+    this.limpiarComparacion();
     const fecha = this.fechaHistorial;
     this.detalleHistorial = null;
     this.errorHistorial = '';
@@ -1351,6 +1550,172 @@ export class AbmServiciosDtiComponent implements OnInit {
   async descargarVersionHistorial(p: PlanillaServicio, formato: 'pdf' | 'png'): Promise<void> {
     if (!this.puedeExportarVersionHistorial(p)) return;
     await this.descargarVersionGuardada(p, formato, undefined, true);
+  }
+
+  // ======================================================
+  // ETAPA 19: COMPARACIÓN DE VERSIONES GUARDADAS
+  // ======================================================
+
+  get puedeAbrirComparacion(): boolean {
+    return this.historialAbierto && this.puedeOficializar && !this.ocupado &&
+      this.historialVersiones.length > 1;
+  }
+
+  abrirComparacion(): void {
+    if (!this.puedeAbrirComparacion) return;
+    if (this.comparacionAbierta) {
+      this.cerrarComparacion();
+      return;
+    }
+    // Preferir la última versión no anulada con una versión anterior.
+    const nueva = this.historialVersiones.find(p => p.estado !== 'ANULADA' &&
+      this.historialVersiones.some(a => a.version < p.version)) ||
+      this.historialVersiones[0];
+    const base = this.historialVersiones.find(p => p.idPlanillaServicio === nueva.planillaAnterior &&
+      p.version < nueva.version) ||
+      this.historialVersiones.find(p => p.version < nueva.version && p.estado !== 'ANULADA') ||
+      this.historialVersiones.find(p => p.version < nueva.version);
+
+    this.detalleHistorial = null;
+    this.comparacionAbierta = true;
+    this.idBaseComparacion = base?.idPlanillaServicio ?? null;
+    this.idNuevaComparacion = nueva.idPlanillaServicio;
+    this.limpiarResultadoComparacion();
+  }
+
+  origenComparacion(p: PlanillaServicio): PlanillaServicio | undefined {
+    return this.historialVersiones.find(v => v.idPlanillaServicio === p.planillaAnterior &&
+      v.version < p.version);
+  }
+
+  async compararConOrigen(p: PlanillaServicio): Promise<void> {
+    if (!this.puedeConsultarVersionHistorial(p)) return;
+    const base = this.origenComparacion(p);
+    if (!base) return;
+    this.detalleHistorial = null;
+    this.comparacionAbierta = true;
+    this.idBaseComparacion = base.idPlanillaServicio;
+    this.idNuevaComparacion = p.idPlanillaServicio;
+    this.limpiarResultadoComparacion();
+    await this.compararVersiones();
+  }
+
+  limpiarResultadoComparacion(): void {
+    this.comparacionResultado = null;
+    this.errorComparacion = '';
+  }
+
+  private limpiarComparacion(): void {
+    this.comparacionAbierta = false;
+    this.idBaseComparacion = null;
+    this.idNuevaComparacion = null;
+    this.limpiarResultadoComparacion();
+  }
+
+  cerrarComparacion(): void {
+    if (!this.ocupado) this.limpiarComparacion();
+  }
+
+  get baseComparacion(): PlanillaServicio | undefined {
+    return this.historialVersiones.find(p => p.idPlanillaServicio === this.idBaseComparacion);
+  }
+
+  get nuevaComparacion(): PlanillaServicio | undefined {
+    return this.historialVersiones.find(p => p.idPlanillaServicio === this.idNuevaComparacion);
+  }
+
+  get puedeCompararVersiones(): boolean {
+    const a = this.baseComparacion;
+    const b = this.nuevaComparacion;
+    return this.puedeAbrirComparacion && this.comparacionAbierta &&
+      !!a && !!b && a.version < b.version;
+  }
+
+  private async obtenerDetalleComparacion(p: PlanillaServicio, fecha: string): Promise<PlanillaServicioDetalle> {
+    const respuesta = this.resultadoApi(await firstValueFrom(this.wsdl.obtenerVersion(p.idPlanillaServicio)));
+    if (respuesta?.code === '404' || respuesta?.code === '409')
+      throw { status: Number(respuesta.code), message: 'La versión ya no coincide con el historial.' };
+    if (respuesta?.code !== '200' || !respuesta.dato)
+      throw new Error(respuesta?.message || 'No fue posible consultar la versión ' + p.version + '.');
+    const d: PlanillaServicioDetalle = respuesta.dato;
+    this.validarPlanillaRecibida(d, fecha);
+    if (!this.cabeceraHistorialValida(d.planilla, fecha) || !this.mismaVersionHistorial(p, d.planilla))
+      throw { status: 409, message: 'La versión ' + p.version + ' cambió desde la consulta.' };
+    if (d.dias.some(dia => dia.planillaServicio !== p.idPlanillaServicio || dia.activo !== true ||
+        dia.asignaciones.some(a => !a || a.activo !== true || a.diaServicio !== dia.idDiaServicio)))
+      throw new Error('El detalle de la versión ' + p.version + ' no corresponde a la planilla solicitada.');
+    return d;
+  }
+
+  async compararVersiones(): Promise<void> {
+    if (!this.puedeCompararVersiones) return;
+    const base = this.baseComparacion!;
+    const nueva = this.nuevaComparacion!;
+    const fecha = this.fechaHistorial;
+    this.limpiarResultadoComparacion();
+    this.cargandoHistorial = 'COMPARACION';
+    try {
+      const [a, b] = await Promise.all([
+        this.obtenerDetalleComparacion(base, fecha),
+        this.obtenerDetalleComparacion(nueva, fecha),
+      ]);
+      if (!this.historialAbierto || !this.comparacionAbierta || !this.puedeOficializar ||
+          this.fechaHistorial !== fecha || this.baseComparacion !== base || this.nuevaComparacion !== nueva)
+        return;
+
+      // Revalidar las cabeceras al final: especialmente importante al
+      // comparar un borrador que otra sesión podría modificar.
+      const respuesta = this.resultadoApi(await firstValueFrom(this.wsdl.listarVersiones(fecha)));
+      if (respuesta?.code === '404' || respuesta?.code === '409')
+        throw { status: Number(respuesta.code) };
+      if (respuesta?.code !== '200' || !Array.isArray(respuesta.data))
+        throw new Error(respuesta?.message || 'No se pudo revalidar el historial.');
+      const versiones = respuesta.data as PlanillaServicio[];
+      if (versiones.some(p => !this.cabeceraHistorialValida(p, fecha)) ||
+          new Set(versiones.map(p => p.idPlanillaServicio)).size !== versiones.length ||
+          new Set(versiones.map(p => p.version)).size !== versiones.length ||
+          versiones.filter(p => p.vigente).length > 1)
+        throw new Error('El historial recibido es inconsistente. Actualice y vuelva a comparar.');
+
+      this.comprobarVigenciaEditorHistorial(versiones);
+      const coinciden = this.historialVersiones.length === versiones.length &&
+        this.historialVersiones.every(p => versiones.some(v => this.mismaVersionHistorial(p, v)));
+      if (!coinciden) throw { status: 409 };
+
+      if (!this.historialAbierto || !this.comparacionAbierta || !this.puedeOficializar ||
+          this.fechaHistorial !== fecha || this.baseComparacion !== base || this.nuevaComparacion !== nueva)
+        return;
+      this.comparacionResultado = compararPlanillasGuardadas(a, b);
+    } catch (error: any) {
+      if (error?.status === 404 || error?.status === 409) {
+        if (this.planilla?.idPlanillaServicio === base.idPlanillaServicio ||
+            this.planilla?.idPlanillaServicio === nueva.idPlanillaServicio)
+          this.requiereRecargar = true;
+        this.invalidarHistorial('El historial cambió durante la comparación. Presione Actualizar historial.');
+      } else {
+        this.errorComparacion = this.errorApi(error, 'No fue posible comparar las versiones.');
+      }
+    } finally {
+      this.cargandoHistorial = null;
+    }
+  }
+
+  get puedeDescargarDiasComparacion(): boolean {
+    const p = this.nuevaComparacion;
+    const base = this.baseComparacion;
+    const r = this.comparacionResultado;
+    return this.comparacionAbierta && !!p && !!base && !!r && r.dias.length > 0 &&
+      this.mismaVersionHistorial(base, r.base) &&
+      this.mismaVersionHistorial(p, r.nueva) &&
+      this.puedeExportarVersionHistorial(p);
+  }
+
+  async descargarDiasComparacion(): Promise<void> {
+    if (!this.puedeDescargarDiasComparacion) return;
+    const p = this.nuevaComparacion!;
+    const fechas = this.comparacionResultado!.dias.map(d => d.fecha).sort();
+    // El PNG es un extracto de la versión nueva, no un informe de diferencias.
+    await this.descargarVersionGuardada(p, 'png', fechas, true);
   }
 
   // ======================================================

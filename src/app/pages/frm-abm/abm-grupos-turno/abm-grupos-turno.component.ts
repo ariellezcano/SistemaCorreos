@@ -733,7 +733,7 @@ export class AbmGruposTurnoComponent implements OnInit {
 
   volver(): void {
 
-    this.navbarService.setModo('personal');
+  // this.navbarService.setModo('personal');
 
     this.router.navigate([
       '/pages/panel_personal'

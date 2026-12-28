@@ -64,6 +64,10 @@
           </div>
         </div>
         <div class="d-flex flex-wrap gap-2">
+          <button type="button" class="btn btn-outline-primary" (click)="abrirComparacion()"
+            *ngIf="historialVersiones.length > 1" [disabled]="!puedeAbrirComparacion">
+            <i class="bi bi-arrow-left-right me-1"></i> Comparar versiones
+          </button>
           <button type="button" class="btn btn-outline-primary" (click)="recargarHistorial()" [disabled]="ocupado">
             <i class="bi bi-arrow-clockwise me-1"></i> Actualizar historial
           </button>
@@ -146,6 +150,11 @@
                     [disabled]="!puedeConsultarVersionHistorial(p)" [attr.aria-label]="'Consultar versión ' + p.version">
                     <i class="bi bi-eye me-1"></i> Ver
                   </button>
+                  <button type="button" class="btn btn-sm btn-outline-primary" *ngIf="origenComparacion(p)"
+                    (click)="compararConOrigen(p)" [disabled]="!puedeConsultarVersionHistorial(p)"
+                    title="Comparar con la versión de origen" [attr.aria-label]="'Comparar versión ' + p.version + ' con origen'">
+                    <i class="bi bi-arrow-left-right me-1"></i> Comparar
+                  </button>
                   <ng-container *ngIf="p.estado !== 'ANULADA'">
                     <button type="button" class="btn btn-sm btn-outline-danger" (click)="descargarVersionHistorial(p, 'pdf')"
                       [disabled]="!puedeExportarVersionHistorial(p)" [attr.aria-label]="'Descargar versión ' + p.version + ' en PDF'">
@@ -167,6 +176,118 @@
         <i class="bi bi-folder2-open fs-3 d-block mb-2"></i>
         No hay versiones almacenadas para esta semana.
       </div>
+
+      <!-- COMPARACIÓN DE VERSIONES GUARDADAS -->
+      <section class="border rounded-3 mt-4 p-3" *ngIf="comparacionAbierta">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+          <h6 class="fw-bold text-primary mb-0"><i class="bi bi-arrow-left-right me-2"></i> Comparación de versiones</h6>
+          <button type="button" class="btn btn-sm btn-outline-secondary" (click)="cerrarComparacion()" [disabled]="ocupado">Cerrar comparación</button>
+        </div>
+        <div class="row g-3 align-items-end">
+          <div class="col-md-5">
+            <label class="form-label fw-semibold" for="comparacionBase">Versión anterior</label>
+            <select id="comparacionBase" class="form-select" [(ngModel)]="idBaseComparacion"
+              (ngModelChange)="limpiarResultadoComparacion()" [disabled]="ocupado">
+              <option [ngValue]="null">Seleccione una versión</option>
+              <option *ngFor="let p of historialVersiones" [ngValue]="p.idPlanillaServicio">Versión {{ p.version }} · {{ estadoHistorialTexto(p) }}</option>
+            </select>
+          </div>
+          <div class="col-md-5">
+            <label class="form-label fw-semibold" for="comparacionNueva">Versión posterior</label>
+            <select id="comparacionNueva" class="form-select" [(ngModel)]="idNuevaComparacion"
+              (ngModelChange)="limpiarResultadoComparacion()" [disabled]="ocupado">
+              <option [ngValue]="null">Seleccione una versión</option>
+              <option *ngFor="let p of historialVersiones" [ngValue]="p.idPlanillaServicio">Versión {{ p.version }} · {{ estadoHistorialTexto(p) }}</option>
+            </select>
+          </div>
+          <div class="col-md-2">
+            <button type="button" class="btn btn-primary w-100" (click)="compararVersiones()" [disabled]="!puedeCompararVersiones">Comparar</button>
+          </div>
+        </div>
+        <p class="small text-muted mt-2 mb-3">Elegí dos versiones de la misma semana, de menor a mayor. Se comparan datos guardados, sin modificar la planilla.</p>
+        <div class="alert alert-danger" *ngIf="errorComparacion" role="alert">{{ errorComparacion }}</div>
+        <div *ngIf="comparacionResultado as r">
+          <div class="border-bottom pb-3 mb-3">
+            <div class="d-flex flex-wrap gap-2 align-items-center mb-2">
+              <strong>Versión {{ r.base.version }} → {{ r.nueva.version }}</strong>
+              <span class="badge" [ngClass]="r.nueva.estado === 'CONFIRMADA' ? 'bg-success' : r.nueva.estado === 'BORRADOR' ? 'bg-warning text-dark' : r.nueva.estado === 'ANULADA' ? 'bg-danger' : 'bg-secondary'">{{ estadoHistorialTexto(r.nueva) }}</span>
+            </div>
+            <div class="row g-2">
+              <div class="col-6 col-lg"><div class="border rounded-3 p-2 h-100"><small class="text-muted">Días con cambios</small><h4 class="mb-0 text-primary">{{ r.dias.length }} / 7</h4></div></div>
+              <div class="col-6 col-lg"><div class="border rounded-3 p-2 h-100"><small class="text-success">Agregados</small><h4 class="mb-0 text-success">{{ r.agregados }}</h4></div></div>
+              <div class="col-6 col-lg"><div class="border rounded-3 p-2 h-100"><small class="text-danger">Quitados</small><h4 class="mb-0 text-danger">{{ r.quitados }}</h4></div></div>
+              <div class="col-6 col-lg"><div class="border rounded-3 p-2 h-100"><small class="text-primary">Modificados</small><h4 class="mb-0 text-primary">{{ r.modificados }}</h4></div></div>
+              <div class="col-6 col-lg"><div class="border rounded-3 p-2 h-100"><small class="text-muted">Días con cambio de contexto</small><h4 class="mb-0">{{ r.diasConContexto }}</h4></div></div>
+            </div>
+            <div class="d-flex flex-wrap align-items-center gap-2 mt-3" *ngIf="r.dias.length && r.nueva.estado !== 'ANULADA'">
+              <button type="button" class="btn btn-success" (click)="descargarDiasComparacion()" [disabled]="!puedeDescargarDiasComparacion">
+                <i class="bi bi-file-earmark-image me-2"></i> Descargar PNG de días modificados
+              </button>
+              <small class="text-muted">Extracto de la versión {{ r.nueva.version }}; no contiene la tabla comparativa.</small>
+            </div>
+            <div class="small text-muted mt-2" *ngIf="r.nueva.motivoRectificacion"><strong>Motivo registrado:</strong> {{ r.nueva.motivoRectificacion }}</div>
+          </div>
+          <div class="alert alert-success" *ngIf="!r.dias.length && !r.generales.length">
+            No hay diferencias en los servicios, la configuración diaria ni las observaciones de la planilla.
+          </div>
+          <div class="alert alert-info py-2 small" *ngIf="r.ambiguos">
+            Algunas personas tienen varias asignaciones diferentes el mismo día. Se muestran las altas y bajas sin presumir qué servicio sustituyó a otro.
+          </div>
+          <div class="table-responsive mb-3" *ngIf="r.generales.length">
+            <table class="table table-sm table-bordered align-middle mb-0">
+              <thead class="table-light"><tr><th>Campo de planilla</th><th>Anterior</th><th>Posterior</th></tr></thead>
+              <tbody><tr *ngFor="let c of r.generales"><td>{{ c.campo }}</td><td>{{ c.anterior }}</td><td>{{ c.nuevo }}</td></tr></tbody>
+            </table>
+          </div>
+          <div class="border rounded-3 overflow-hidden mb-3" *ngFor="let dia of r.dias">
+            <div class="bg-light border-bottom px-3 py-2 d-flex flex-wrap align-items-center gap-2">
+              <strong>{{ nombreDiaHistorial(dia.fecha) }} {{ fechaTexto(dia.fecha) }}</strong>
+              <span class="badge bg-primary" *ngIf="dia.servicios.length">{{ dia.servicios.length }} diferencia(s) de servicio</span>
+              <span class="badge bg-secondary" *ngIf="dia.contexto.length">Contexto modificado</span>
+            </div>
+            <div class="table-responsive" *ngIf="dia.contexto.length">
+              <table class="table table-sm table-bordered align-middle mb-2">
+                <thead class="table-light"><tr><th>Configuración del día</th><th>Anterior</th><th>Posterior</th></tr></thead>
+                <tbody><tr *ngFor="let c of dia.contexto"><td>{{ c.campo }}</td><td>{{ c.anterior }}</td><td>{{ c.nuevo }}</td></tr></tbody>
+              </table>
+            </div>
+            <div class="table-responsive" *ngIf="dia.servicios.length">
+              <table class="table table-sm align-middle mb-0">
+                <thead class="table-light"><tr><th>Tipo de cambio</th><th>Versión {{ r.base.version }}</th><th>Versión {{ r.nueva.version }}</th><th>Campos modificados</th></tr></thead>
+                <tbody>
+                  <tr *ngFor="let c of dia.servicios">
+                    <td><span class="badge" [ngClass]="c.tipo === 'AGREGADO' ? 'bg-success' : c.tipo === 'QUITADO' ? 'bg-danger' : 'bg-primary'">{{ c.tipo }}</span></td>
+                    <td><ng-container *ngTemplateOutlet="servicioComparado; context: { $implicit: c.antes }"></ng-container></td>
+                    <td><ng-container *ngTemplateOutlet="servicioComparado; context: { $implicit: c.despues }"></ng-container></td>
+                    <td class="small" style="min-width: 190px; overflow-wrap: anywhere;">
+                      <div *ngFor="let f of c.campos" class="mb-1">
+                        <strong>{{ f.campo }}:</strong> <span class="text-muted">{{ f.anterior }}</span> → {{ f.nuevo }}
+                      </div>
+                      <span *ngIf="!c.campos.length" class="text-muted">—</span>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <p class="small text-muted mb-0">Una modificación se identifica cuando queda una única asignación diferente de la misma persona y fecha en ambas versiones. Los cambios de persona o de fecha se muestran como baja y alta. Se excluyen los identificadores internos de las filas y los datos de auditoría.</p>
+        </div>
+      </section>
+
+      <ng-template #servicioComparado let-a>
+        <ng-container *ngIf="a; else sinServicioComparado">
+          <div style="min-width: 175px; overflow-wrap: anywhere;" class="small">
+            <strong>{{ a.apellidoPersonal }} {{ a.nombrePersonal }}</strong>
+            <div class="text-muted">{{ a.jerarquiaPersonal }}<span *ngIf="a.plazaPersonal"> · Plaza {{ a.plazaPersonal }}</span> · N.º {{ a.personal }}</div>
+            <div>{{ a.tipoServicio }} · {{ a.turno === 'MANANA' ? 'MAÑANA' : a.turno === 'TARDE' ? 'TARDE' : 'SIN FRANJA' }}</div>
+            <div>{{ horarioHistorial(a) }}</div>
+            <div *ngIf="a.descripcion">{{ a.descripcion }}</div>
+            <div *ngIf="a.esReemplazo">Reemplaza a personal N.º {{ a.personalReemplazado ?? '—' }}</div>
+            <div *ngIf="a.observaciones">Obs.: {{ a.observaciones }}</div>
+          </div>
+        </ng-container>
+        <ng-template #sinServicioComparado><span class="text-muted">Sin asignación</span></ng-template>
+      </ng-template>
 
       <!-- La versión seleccionada jamás se asigna a this.planilla ni a this.dias. -->
       <div class="border rounded-3 mt-4 p-3" *ngIf="detalleHistorial as historial">
@@ -1046,7 +1167,7 @@
         <div *ngIf="faseConfirmacion === 'CONFIRMANDO'; else operacionAnterior">Confirmando planilla semanal...</div>
       </ng-template>
       <ng-template #operacionAnterior>
-        <div>{{ exportandoPlanilla ? 'Generando archivo ' + exportandoPlanilla.toUpperCase() + '...' : cargandoHistorial === 'LISTADO' ? 'Consultando historial de planillas...' : cargandoHistorial === 'DETALLE' ? 'Consultando versión guardada...' : faseCopiaSemana === 'PREVISUALIZANDO' ? 'Comprobando asignaciones de la semana anterior...' : operacionRectificacion === 'INICIANDO' ? 'Creando borrador de rectificación...' : operacionRectificacion === 'CANCELANDO' ? 'Cancelando rectificación...' : guardando ? 'Guardando planilla semanal...' : 'Consultando semana de servicios...' }}</div>
+        <div>{{ exportandoPlanilla ? 'Generando archivo ' + exportandoPlanilla.toUpperCase() + '...' : cargandoHistorial === 'LISTADO' ? 'Consultando historial de planillas...' : cargandoHistorial === 'DETALLE' ? 'Consultando versión guardada...' : cargandoHistorial === 'COMPARACION' ? 'Comparando versiones guardadas...' : faseCopiaSemana === 'PREVISUALIZANDO' ? 'Comprobando asignaciones de la semana anterior...' : operacionRectificacion === 'INICIANDO' ? 'Creando borrador de rectificación...' : operacionRectificacion === 'CANCELANDO' ? 'Cancelando rectificación...' : guardando ? 'Guardando planilla semanal...' : 'Consultando semana de servicios...' }}</div>
       </ng-template>
     </div>
   </div>

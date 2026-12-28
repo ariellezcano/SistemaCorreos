@@ -76,7 +76,6 @@ export class PanelSeleccionPersonalComponent implements OnInit {
     if (!this.puedeOperar) {
       return;
     }
-
     this.moduloEnDesarrollo('Servicios DTI');
   }
 
@@ -84,15 +83,15 @@ export class PanelSeleccionPersonalComponent implements OnInit {
   // GRUPOS DE TURNO
   // ==========================================
 
-  irAGruposTurno(): void {
-    if (!this.puedeOperar) {
-      return;
-    }
+  // irAGruposTurno(): void {
+  //   if (!this.puedeOperar) {
+  //     return;
+  //   }
 
-    this.navbarService.setModo('personal');
+  //   this.navbarService.setModo('personal');
 
-    this.router.navigate(['/pages/abm_grupos_turno']);
-  }
+  //   this.router.navigate(['/pages/abm_grupos_turno']);
+  // }
 
   // irAGruposTurno(): void {
   //   if (!this.puedeOperar) {
