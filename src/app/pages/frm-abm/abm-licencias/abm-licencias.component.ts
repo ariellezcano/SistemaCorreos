@@ -21,7 +21,6 @@ import { Utils } from 'src/app/utils/utils';
   styleUrls: ['./abm-licencias.component.scss'],
 })
 export class AbmLicenciasComponent implements OnInit {
-
   personal: PersonalDTI | null = null;
 
   licencias: Licencias[] = [];
@@ -89,31 +88,19 @@ export class AbmLicenciasComponent implements OnInit {
   }
 
   private async inicializar(): Promise<void> {
-
-    const id = Number(
-      this.route.snapshot.paramMap.get('id')
-    );
+    const id = Number(this.route.snapshot.paramMap.get('id'));
 
     this.origenGeneral =
       this.route.snapshot.queryParamMap.get('origen') === 'general';
 
-    const accion =
-      this.route.snapshot.queryParamMap.get('accion');
+    const accion = this.route.snapshot.queryParamMap.get('accion');
 
-    if (
-      this.origenGeneral &&
-      (accion === 'nueva' || accion === 'editar')
-    ) {
+    if (this.origenGeneral && (accion === 'nueva' || accion === 'editar')) {
       this.accionDirecta = accion;
     }
 
     if (!Number.isInteger(id) || id <= 0) {
-
-      await Swal.fire(
-        'Atención',
-        'No se encontró el personal.',
-        'warning'
-      );
+      await Swal.fire('Atención', 'No se encontró el personal.', 'warning');
 
       this.volver();
       return;
@@ -124,28 +111,21 @@ export class AbmLicenciasComponent implements OnInit {
     // VALIDAR PERMISOS EN EL ACCESO DIRECTO
 
     if (this.modoFormularioDirecto) {
-
       let rol = '';
 
       try {
-        const usuario = JSON.parse(
-          Utils.getSession('personal') || '{}'
-        );
+        const usuario = JSON.parse(Utils.getSession('personal') || '{}');
 
         rol = usuario.rol || '';
-
       } catch {
         rol = '';
       }
 
-      if (
-        !['DEVELOPER', 'MANAGER', 'ADMINISTRADOR'].includes(rol)
-      ) {
-
+      if (!['DEVELOPER', 'MANAGER', 'ADMINISTRADOR'].includes(rol)) {
         await Swal.fire(
           'Acceso restringido',
           'No posee permisos para administrar licencias.',
-          'warning'
+          'warning',
         );
 
         this.router.navigate(['/pages/panel_personal']);
@@ -156,11 +136,10 @@ export class AbmLicenciasComponent implements OnInit {
     // FUNCIONAMIENTO ANTERIOR
 
     if (!this.modoFormularioDirecto) {
-
       await Promise.all([
         this.obtenerPersonal(),
         this.listar(),
-        this.cargarTiposLicencia()
+        this.cargarTiposLicencia(),
       ]);
 
       return;
@@ -172,32 +151,26 @@ export class AbmLicenciasComponent implements OnInit {
     this.errorInicial = '';
 
     try {
-
-      const [personalCargado, tiposCargados] =
-        await Promise.all([
-          this.obtenerPersonal(),
-          this.cargarTiposLicencia()
-        ]);
+      const [personalCargado, tiposCargados] = await Promise.all([
+        this.obtenerPersonal(),
+        this.cargarTiposLicencia(),
+      ]);
 
       if (!personalCargado || !this.personal) {
-        this.errorInicial =
-          'No se pudo obtener el personal seleccionado.';
+        this.errorInicial = 'No se pudo obtener el personal seleccionado.';
         return;
       }
 
       if (!tiposCargados) {
-        this.errorInicial =
-          'No se pudieron obtener los tipos de licencias.';
+        this.errorInicial = 'No se pudieron obtener los tipos de licencias.';
         return;
       }
 
       // NUEVA LICENCIA
 
       if (this.accionDirecta === 'nueva') {
-
         if (!this.personal.activo) {
-          this.errorInicial =
-            'El personal seleccionado se encuentra inactivo.';
+          this.errorInicial = 'El personal seleccionado se encuentra inactivo.';
           return;
         }
 
@@ -209,15 +182,11 @@ export class AbmLicenciasComponent implements OnInit {
       // EDITAR LICENCIA
 
       if (this.accionDirecta === 'editar') {
-
         const idLicencia = Number(
-          this.route.snapshot.queryParamMap.get('idLicencia')
+          this.route.snapshot.queryParamMap.get('idLicencia'),
         );
 
-        if (
-          !Number.isInteger(idLicencia) ||
-          idLicencia <= 0
-        ) {
+        if (!Number.isInteger(idLicencia) || idLicencia <= 0) {
           this.errorInicial = 'La licencia seleccionada no es válida.';
           return;
         }
@@ -225,11 +194,9 @@ export class AbmLicenciasComponent implements OnInit {
         const cargado = await this.editarLicencia(idLicencia);
 
         if (!cargado && !this.mostrarFormulario) {
-          this.errorInicial =
-            'No se pudo abrir la licencia seleccionada.';
+          this.errorInicial = 'No se pudo abrir la licencia seleccionada.';
         }
       }
-
     } finally {
       this.cargandoInicial = false;
     }
@@ -248,11 +215,9 @@ export class AbmLicenciasComponent implements OnInit {
   // ==========================================
 
   async obtenerPersonal(): Promise<boolean> {
-
     try {
-
       const re = await firstValueFrom(
-        this.personalService.getId(this.idPersonal)
+        this.personalService.getId(this.idPersonal),
       );
 
       const result = this.leerRespuesta(re);
@@ -267,22 +232,16 @@ export class AbmLicenciasComponent implements OnInit {
       Swal.fire(
         'Atención',
         result.message || 'No se encontró el personal.',
-        'warning'
+        'warning',
       );
 
       return false;
-
     } catch (error) {
-
       console.error(error);
 
       this.personal = null;
 
-      Swal.fire(
-        'Error',
-        'No se pudo obtener el personal.',
-        'error'
-      );
+      Swal.fire('Error', 'No se pudo obtener el personal.', 'error');
 
       return false;
     }
@@ -293,19 +252,14 @@ export class AbmLicenciasComponent implements OnInit {
   // ==========================================
 
   async cargarTiposLicencia(): Promise<boolean> {
-
     this.cargandoTipos = true;
 
     try {
-
-      const re = await firstValueFrom(
-        this.tipoLicenciaService.getList()
-      );
+      const re = await firstValueFrom(this.tipoLicenciaService.getList());
 
       const result = this.leerRespuesta(re);
 
       if (result.code === '200') {
-
         this.tiposLicencia = result.data ?? [];
 
         return true;
@@ -313,16 +267,10 @@ export class AbmLicenciasComponent implements OnInit {
 
       this.tiposLicencia = [];
 
-      Swal.fire(
-        'Atención',
-        result.message,
-        'warning'
-      );
+      Swal.fire('Atención', result.message, 'warning');
 
       return false;
-
     } catch (error) {
-
       console.error(error);
 
       this.tiposLicencia = [];
@@ -330,11 +278,10 @@ export class AbmLicenciasComponent implements OnInit {
       Swal.fire(
         'Error',
         'No se pudieron obtener los tipos de licencias.',
-        'error'
+        'error',
       );
 
       return false;
-
     } finally {
       this.cargandoTipos = false;
     }
@@ -344,19 +291,15 @@ export class AbmLicenciasComponent implements OnInit {
   // MOTIVOS POR TIPO
   // ==========================================
 
-  async cargarMotivosLicencia(
-    idTipoLicencia: number
-  ): Promise<boolean> {
-
+  async cargarMotivosLicencia(idTipoLicencia: number): Promise<boolean> {
     const solicitud = ++this.solicitudMotivos;
 
     this.cargandoMotivos = true;
     this.motivosLicencia = [];
 
     try {
-
       const re = await firstValueFrom(
-        this.motivoLicenciaService.getListPorTipo(idTipoLicencia)
+        this.motivoLicenciaService.getListPorTipo(idTipoLicencia),
       );
 
       if (solicitud !== this.solicitudMotivos) {
@@ -366,22 +309,15 @@ export class AbmLicenciasComponent implements OnInit {
       const result = this.leerRespuesta(re);
 
       if (result.code === '200') {
-
         this.motivosLicencia = result.data ?? [];
 
         return true;
       }
 
-      Swal.fire(
-        'Atención',
-        result.message,
-        'warning'
-      );
+      Swal.fire('Atención', result.message, 'warning');
 
       return false;
-
     } catch (error) {
-
       if (solicitud !== this.solicitudMotivos) {
         return false;
       }
@@ -393,13 +329,11 @@ export class AbmLicenciasComponent implements OnInit {
       Swal.fire(
         'Error',
         'No se pudieron obtener los motivos de licencias.',
-        'error'
+        'error',
       );
 
       return false;
-
     } finally {
-
       if (solicitud === this.solicitudMotivos) {
         this.cargandoMotivos = false;
       }
@@ -411,45 +345,34 @@ export class AbmLicenciasComponent implements OnInit {
   // ==========================================
 
   async listar(): Promise<void> {
-
     try {
-
       const re = await firstValueFrom(
         this.wsdl.getList(
           this.idPersonal,
           this.pagina,
           this.cantidad,
-          this.busqueda
-        )
+          this.busqueda,
+        ),
       );
 
       const result = this.leerRespuesta(re);
 
       if (result.code === '200') {
-
         this.licencias = result.data ?? [];
 
         this.totalRegistros = result.totalRegistros ?? 0;
         this.totalPaginas = result.totalPaginas ?? 0;
 
         this.generarPaginas();
-
       } else {
-
         this.licencias = [];
         this.totalRegistros = 0;
         this.totalPaginas = 0;
         this.paginas = [];
 
-        Swal.fire(
-          'Atención',
-          result.message,
-          'warning'
-        );
+        Swal.fire('Atención', result.message, 'warning');
       }
-
     } catch (error) {
-
       console.error(error);
 
       this.licencias = [];
@@ -457,16 +380,11 @@ export class AbmLicenciasComponent implements OnInit {
       this.totalPaginas = 0;
       this.paginas = [];
 
-      Swal.fire(
-        'Error',
-        'No se pudieron obtener las licencias.',
-        'error'
-      );
+      Swal.fire('Error', 'No se pudieron obtener las licencias.', 'error');
     }
   }
 
   buscar(): void {
-
     this.pagina = 1;
 
     void this.listar();
@@ -477,7 +395,6 @@ export class AbmLicenciasComponent implements OnInit {
   // ==========================================
 
   nuevaLicencia(): void {
-
     if (this.guardando) {
       return;
     }
@@ -500,10 +417,7 @@ export class AbmLicenciasComponent implements OnInit {
   // CAMBIAR TIPO
   // ==========================================
 
-  async cambiarTipoLicencia(
-    idTipoLicencia: number | null
-  ): Promise<void> {
-
+  async cambiarTipoLicencia(idTipoLicencia: number | null): Promise<void> {
     if (this.guardando) {
       return;
     }
@@ -534,10 +448,7 @@ export class AbmLicenciasComponent implements OnInit {
   // CAMBIAR MOTIVO
   // ==========================================
 
-  cambiarMotivoLicencia(
-    idMotivoLicencia: number | null
-  ): void {
-
+  cambiarMotivoLicencia(idMotivoLicencia: number | null): void {
     if (this.guardando) {
       return;
     }
@@ -556,7 +467,7 @@ export class AbmLicenciasComponent implements OnInit {
     }
 
     const motivo = this.motivosLicencia.find(
-      (m) => m.idMotivoLicencia === idMotivoLicencia
+      (m) => m.idMotivoLicencia === idMotivoLicencia,
     );
 
     if (!motivo) {
@@ -570,10 +481,7 @@ export class AbmLicenciasComponent implements OnInit {
   // CONFIGURACION DEL MOTIVO
   // ==========================================
 
-  private asignarConfiguracionMotivo(
-    motivo: MotivoLicencia
-  ): void {
-
+  private asignarConfiguracionMotivo(motivo: MotivoLicencia): void {
     this.motivoSeleccionado = motivo;
 
     this.item.motivoLicencia = motivo.idMotivoLicencia;
@@ -581,9 +489,8 @@ export class AbmLicenciasComponent implements OnInit {
 
     this.item.descripcionTipoLicencia =
       motivo.descripcionTipoLicencia ??
-      this.tiposLicencia.find(
-        (t) => t.idTipoLicencia === motivo.tipoLicencia
-      )?.descripcion ??
+      this.tiposLicencia.find((t) => t.idTipoLicencia === motivo.tipoLicencia)
+        ?.descripcion ??
       null;
 
     this.item.descripcionMotivoLicencia = motivo.descripcion;
@@ -598,7 +505,6 @@ export class AbmLicenciasComponent implements OnInit {
   }
 
   private limpiarConfiguracionMotivo(): void {
-
     this.item.tipoLicencia = null;
     this.item.motivoLicencia = null;
     this.item.idTipoLicencia = null;
@@ -613,7 +519,6 @@ export class AbmLicenciasComponent implements OnInit {
   }
 
   private limpiarFormulario(): void {
-
     ++this.solicitudMotivos;
     ++this.solicitudFormulario;
 
@@ -631,7 +536,6 @@ export class AbmLicenciasComponent implements OnInit {
   // ==========================================
 
   get permiteAvisoViaje(): boolean {
-
     return (
       this.motivoSeleccionado?.descripcion?.trim().toUpperCase() ===
       'LICENCIA ANUAL'
@@ -639,9 +543,7 @@ export class AbmLicenciasComponent implements OnInit {
   }
 
   esLicenciaAnual(licencia: Licencias): boolean {
-
     if (licencia.descripcionMotivoLicencia) {
-
       return (
         licencia.descripcionMotivoLicencia.trim().toUpperCase() ===
         'LICENCIA ANUAL'
@@ -656,10 +558,8 @@ export class AbmLicenciasComponent implements OnInit {
   // ==========================================
 
   get plazoMaximoDias(): number | null {
-
     if (
-      this.motivoSeleccionado?.unidadTiempo?.trim().toUpperCase() ===
-      'DIAS'
+      this.motivoSeleccionado?.unidadTiempo?.trim().toUpperCase() === 'DIAS'
     ) {
       return this.motivoSeleccionado.plazoMaximo;
     }
@@ -668,7 +568,6 @@ export class AbmLicenciasComponent implements OnInit {
   }
 
   get superaPlazoMaximo(): boolean {
-
     return (
       this.plazoMaximoDias !== null &&
       this.item.totalDias > this.plazoMaximoDias
@@ -680,7 +579,6 @@ export class AbmLicenciasComponent implements OnInit {
   // ==========================================
 
   async guardarLicencia(): Promise<void> {
-
     if (
       this.guardando ||
       this.cargandoMotivos ||
@@ -691,27 +589,14 @@ export class AbmLicenciasComponent implements OnInit {
       return;
     }
 
-    if (
-      !Number.isInteger(this.item.anio) ||
-      this.item.anio < 2000
-    ) {
-
-      Swal.fire(
-        'Atención',
-        'Debe ingresar un año válido.',
-        'warning'
-      );
+    if (!Number.isInteger(this.item.anio) || this.item.anio < 2000) {
+      Swal.fire('Atención', 'Debe ingresar un año válido.', 'warning');
 
       return;
     }
 
     if (!this.idTipoSeleccionado) {
-
-      Swal.fire(
-        'Atención',
-        'Debe seleccionar el tipo de licencia.',
-        'warning'
-      );
+      Swal.fire('Atención', 'Debe seleccionar el tipo de licencia.', 'warning');
 
       return;
     }
@@ -719,55 +604,43 @@ export class AbmLicenciasComponent implements OnInit {
     if (
       !this.item.motivoLicencia ||
       !this.motivoSeleccionado ||
-      this.motivoSeleccionado.idMotivoLicencia !==
-        this.item.motivoLicencia ||
-      this.motivoSeleccionado.tipoLicencia !==
-        this.idTipoSeleccionado
+      this.motivoSeleccionado.idMotivoLicencia !== this.item.motivoLicencia ||
+      this.motivoSeleccionado.tipoLicencia !== this.idTipoSeleccionado
     ) {
-
       Swal.fire(
         'Atención',
         'Debe seleccionar el motivo de licencia.',
-        'warning'
+        'warning',
       );
 
       return;
     }
 
-    if (
-      !Number.isInteger(this.item.totalDias) ||
-      this.item.totalDias <= 0
-    ) {
-
+    if (!Number.isInteger(this.item.totalDias) || this.item.totalDias <= 0) {
       Swal.fire(
         'Atención',
         'Debe ingresar una cantidad válida de días.',
-        'warning'
+        'warning',
       );
 
       return;
     }
 
     if (this.superaPlazoMaximo) {
-
       Swal.fire(
         'Atención',
         `El máximo permitido es de ${this.plazoMaximoDias} días.`,
-        'warning'
+        'warning',
       );
 
       return;
     }
 
-    if (
-      this.editando &&
-      this.item.totalDias < this.item.diasUtilizados
-    ) {
-
+    if (this.editando && this.item.totalDias < this.item.diasUtilizados) {
       Swal.fire(
         'Atención',
         `El total no puede ser menor a los ${this.item.diasUtilizados} días utilizados.`,
-        'warning'
+        'warning',
       );
 
       return;
@@ -775,18 +648,13 @@ export class AbmLicenciasComponent implements OnInit {
 
     // VALIDAR EXPEDIENTE
 
-    this.item.nroExpte =
-      this.item.nroExpte?.trim() || null;
+    this.item.nroExpte = this.item.nroExpte?.trim() || null;
 
-    if (
-      this.item.nroExpte &&
-      this.item.nroExpte.length > 15
-    ) {
-
+    if (this.item.nroExpte && this.item.nroExpte.length > 20) {
       Swal.fire(
         'Atención',
-        'El expediente no puede superar los 15 caracteres.',
-        'warning'
+        'El expediente no puede superar los 20 caracteres.',
+        'warning',
       );
 
       return;
@@ -795,7 +663,6 @@ export class AbmLicenciasComponent implements OnInit {
     this.guardando = true;
 
     try {
-
       this.item.personal = this.idPersonal;
       this.item.activo = true;
 
@@ -806,25 +673,16 @@ export class AbmLicenciasComponent implements OnInit {
       let re;
 
       if (this.editando) {
-
         re = await firstValueFrom(
-          this.wsdl.update(
-            this.item.idLicencia,
-            this.item
-          )
+          this.wsdl.update(this.item.idLicencia, this.item),
         );
-
       } else {
-
-        re = await firstValueFrom(
-          this.wsdl.insert(this.item)
-        );
+        re = await firstValueFrom(this.wsdl.insert(this.item));
       }
 
       const result = this.leerRespuesta(re);
 
       if (result.code === '200' || result.code === '201') {
-
         await Swal.fire({
           icon: 'success',
 
@@ -833,7 +691,7 @@ export class AbmLicenciasComponent implements OnInit {
             : 'Licencia creada correctamente',
 
           timer: 1500,
-          showConfirmButton: false
+          showConfirmButton: false,
         });
 
         this.mostrarFormulario = false;
@@ -845,10 +703,7 @@ export class AbmLicenciasComponent implements OnInit {
         // REGRESAR AL LISTADO GENERAL
 
         if (this.modoFormularioDirecto) {
-
-          await this.router.navigate([
-            '/pages/lst_licencias'
-          ]);
+          await this.router.navigate(['/pages/lst_licencias']);
 
           return;
         }
@@ -860,33 +715,24 @@ export class AbmLicenciasComponent implements OnInit {
         }
 
         await this.listar();
-
       } else {
-
-        Swal.fire(
-          'Atención',
-          result.message,
-          'warning'
-        );
+        Swal.fire('Atención', result.message, 'warning');
       }
-
     } catch (error: any) {
-
       console.error(error);
 
       const mensaje = this.obtenerMensajeError(
         error,
         this.editando
           ? 'No se pudo actualizar la licencia.'
-          : 'No se pudo crear la licencia.'
+          : 'No se pudo crear la licencia.',
       );
 
       Swal.fire(
         error?.status === 400 ? 'Atención' : 'Error',
         mensaje,
-        error?.status === 400 ? 'warning' : 'error'
+        error?.status === 400 ? 'warning' : 'error',
       );
-
     } finally {
       this.guardando = false;
     }
@@ -897,7 +743,6 @@ export class AbmLicenciasComponent implements OnInit {
   // ==========================================
 
   cancelarFormulario(): void {
-
     if (this.guardando) {
       return;
     }
@@ -917,18 +762,13 @@ export class AbmLicenciasComponent implements OnInit {
   // EDITAR LICENCIA
   // ==========================================
 
-  async editarLicencia(
-    licencia: Licencias | number
-  ): Promise<boolean> {
-
+  async editarLicencia(licencia: Licencias | number): Promise<boolean> {
     if (this.guardando) {
       return false;
     }
 
     const idLicencia =
-      typeof licencia === 'number'
-        ? licencia
-        : licencia.idLicencia;
+      typeof licencia === 'number' ? licencia : licencia.idLicencia;
 
     if (!Number.isInteger(idLicencia) || idLicencia <= 0) {
       return false;
@@ -942,10 +782,7 @@ export class AbmLicenciasComponent implements OnInit {
     this.editando = false;
 
     try {
-
-      const re = await firstValueFrom(
-        this.wsdl.getId(idLicencia)
-      );
+      const re = await firstValueFrom(this.wsdl.getId(idLicencia));
 
       if (solicitud !== this.solicitudFormulario) {
         return false;
@@ -954,11 +791,10 @@ export class AbmLicenciasComponent implements OnInit {
       const result = this.leerRespuesta(re);
 
       if (result.code !== '200' || !result.dato) {
-
         Swal.fire(
           'Atención',
           result.message || 'No se encontró la licencia.',
-          'warning'
+          'warning',
         );
 
         return false;
@@ -967,27 +803,19 @@ export class AbmLicenciasComponent implements OnInit {
       // VERIFICAR QUE LA LICENCIA PERTENEZCA
       // AL PERSONAL SELECCIONADO
 
-      if (
-        result.dato.personal !== this.idPersonal ||
-        !result.dato.activo
-      ) {
-
+      if (result.dato.personal !== this.idPersonal || !result.dato.activo) {
         Swal.fire(
           'Atención',
           'La licencia no está disponible para este personal.',
-          'warning'
+          'warning',
         );
 
         return false;
       }
 
-      this.item = Object.assign(
-        new Licencias(),
-        result.dato
-      );
+      this.item = Object.assign(new Licencias(), result.dato);
 
-      this.idTipoSeleccionado =
-        this.item.idTipoLicencia;
+      this.idTipoSeleccionado = this.item.idTipoLicencia;
 
       const idMotivo = this.item.motivoLicencia;
 
@@ -997,54 +825,40 @@ export class AbmLicenciasComponent implements OnInit {
       // CARGAR MOTIVOS CORRESPONDIENTES
 
       if (this.idTipoSeleccionado) {
+        const cargado = await this.cargarMotivosLicencia(
+          this.idTipoSeleccionado,
+        );
 
-        const cargado =
-          await this.cargarMotivosLicencia(
-            this.idTipoSeleccionado
-          );
-
-        if (
-          solicitud !== this.solicitudFormulario ||
-          !cargado
-        ) {
+        if (solicitud !== this.solicitudFormulario || !cargado) {
           return false;
         }
 
         const motivo = this.motivosLicencia.find(
-          (m) => m.idMotivoLicencia === idMotivo
+          (m) => m.idMotivoLicencia === idMotivo,
         );
 
         if (motivo) {
-
           this.asignarConfiguracionMotivo(motivo);
-
         } else {
-
           this.motivoSeleccionado = null;
 
           Swal.fire(
             'Atención',
             'El motivo de esta licencia no se encuentra disponible en el catálogo activo.',
-            'warning'
+            'warning',
           );
         }
       }
 
       return true;
-
     } catch (error) {
-
       if (solicitud !== this.solicitudFormulario) {
         return false;
       }
 
       console.error(error);
 
-      Swal.fire(
-        'Error',
-        'No se pudo obtener la licencia.',
-        'error'
-      );
+      Swal.fire('Error', 'No se pudo obtener la licencia.', 'error');
 
       return false;
     }
@@ -1055,15 +869,15 @@ export class AbmLicenciasComponent implements OnInit {
   // ==========================================
 
   obtenerClaseMotivo(licencia: Licencias): string {
-
     const motivo = (
       licencia.descripcionMotivoLicencia ??
       licencia.tipoLicencia ??
       ''
-    ).trim().toUpperCase();
+    )
+      .trim()
+      .toUpperCase();
 
     switch (motivo) {
-
       case 'LICENCIA ANUAL':
       case 'ANUAL':
         return 'bg-primary';
@@ -1090,14 +904,11 @@ export class AbmLicenciasComponent implements OnInit {
   // ==========================================
 
   verDetalle(licencia: Licencias): void {
-
     this.router.navigate(
       ['/pages/abm_detalle_licencias', licencia.idLicencia],
       {
-        queryParams: this.origenGeneral
-          ? { origen: 'general' }
-          : {}
-      }
+        queryParams: this.origenGeneral ? { origen: 'general' } : {},
+      },
     );
   }
 
@@ -1105,12 +916,8 @@ export class AbmLicenciasComponent implements OnInit {
   // ANULAR LICENCIA
   // ==========================================
 
-  async anularLicencia(
-    licencia: Licencias
-  ): Promise<void> {
-
+  async anularLicencia(licencia: Licencias): Promise<void> {
     const confirmacion = await Swal.fire({
-
       title: '¿Anular licencia?',
 
       text: `Se anulará la licencia del año ${licencia.anio}.`,
@@ -1121,8 +928,7 @@ export class AbmLicenciasComponent implements OnInit {
 
       confirmButtonText: 'Sí, anular',
 
-      cancelButtonText: 'Cancelar'
-
+      cancelButtonText: 'Cancelar',
     });
 
     if (!confirmacion.isConfirmed) {
@@ -1130,15 +936,11 @@ export class AbmLicenciasComponent implements OnInit {
     }
 
     try {
-
-      const re = await firstValueFrom(
-        this.wsdl.delete(licencia.idLicencia)
-      );
+      const re = await firstValueFrom(this.wsdl.delete(licencia.idLicencia));
 
       const result = this.leerRespuesta(re);
 
       if (result.code === '200') {
-
         if (
           this.mostrarFormulario &&
           this.item.idLicencia === licencia.idLicencia
@@ -1150,38 +952,24 @@ export class AbmLicenciasComponent implements OnInit {
           icon: 'success',
           title: 'Licencia anulada correctamente',
           timer: 1500,
-          showConfirmButton: false
+          showConfirmButton: false,
         });
 
-        if (
-          this.licencias.length === 1 &&
-          this.pagina > 1
-        ) {
+        if (this.licencias.length === 1 && this.pagina > 1) {
           this.pagina--;
         }
 
         await this.listar();
-
       } else {
-
-        Swal.fire(
-          'Atención',
-          result.message,
-          'warning'
-        );
+        Swal.fire('Atención', result.message, 'warning');
       }
-
     } catch (error) {
-
       console.error(error);
 
       Swal.fire(
         'Error',
-        this.obtenerMensajeError(
-          error,
-          'No se pudo anular la licencia.'
-        ),
-        'error'
+        this.obtenerMensajeError(error, 'No se pudo anular la licencia.'),
+        'error',
       );
     }
   }
@@ -1192,19 +980,15 @@ export class AbmLicenciasComponent implements OnInit {
 
   private obtenerMensajeError(
     error: any,
-    mensajePredeterminado: string
+    mensajePredeterminado: string,
   ): string {
-
     try {
-
       const resultado =
         typeof error?.error === 'string'
           ? JSON.parse(error.error)
           : error?.error;
 
-      return resultado?.message ??
-        mensajePredeterminado;
-
+      return resultado?.message ?? mensajePredeterminado;
     } catch {
       return mensajePredeterminado;
     }
@@ -1215,12 +999,7 @@ export class AbmLicenciasComponent implements OnInit {
   // ==========================================
 
   cambiarPagina(pagina: number): void {
-
-    if (
-      pagina < 1 ||
-      pagina > this.totalPaginas ||
-      pagina === this.pagina
-    ) {
+    if (pagina < 1 || pagina > this.totalPaginas || pagina === this.pagina) {
       return;
     }
 
@@ -1230,7 +1009,6 @@ export class AbmLicenciasComponent implements OnInit {
   }
 
   generarPaginas(): void {
-
     this.paginas = [];
 
     for (let i = 1; i <= this.totalPaginas; i++) {
@@ -1243,22 +1021,16 @@ export class AbmLicenciasComponent implements OnInit {
   // ==========================================
 
   volver(): void {
-
     if (this.guardando) {
       return;
     }
 
     if (this.origenGeneral) {
-
-      this.router.navigate([
-        '/pages/lst_licencias'
-      ]);
+      this.router.navigate(['/pages/lst_licencias']);
 
       return;
     }
 
-    this.router.navigate([
-      '/pages/lst_personal_dti'
-    ]);
+    this.router.navigate(['/pages/lst_personal_dti']);
   }
 }

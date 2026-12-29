@@ -1,0 +1,130 @@
+:host {
+  display: block;
+}
+
+.card {
+  overflow: hidden;
+}
+
+.cabecera-principal {
+  background: linear-gradient(90deg, #0d6efd, #0b5ed7);
+  color: #ffffff;
+  padding: 1rem 1.25rem;
+  border-bottom: 4px solid #ff9800;
+}
+
+.cabecera-resultados {
+  background: linear-gradient(90deg, #0e416f, #156f8e);
+  color: #ffffff;
+  padding: 1rem 1.25rem;
+  border-bottom: 4px solid #ff9800;
+}
+
+.form-label {
+  color: #334155;
+}
+
+.resumen-card {
+  background: #ffffff;
+  border: 1px solid #e1e7ef;
+  border-radius: 1rem;
+  box-shadow: 0 4px 12px rgba(11, 26, 51, 0.06);
+  padding: 1rem 1.1rem;
+  min-height: 132px;
+
+  small {
+    display: block;
+    font-size: 0.85rem;
+    color: #64748b;
+  }
+
+  h3 {
+    color: #0b1a33;
+    font-weight: 700;
+    margin: 0.35rem 0 0;
+  }
+}
+
+.resumen-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #ffffff;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  margin-bottom: 0.65rem;
+  font-size: 1.1rem;
+}
+
+.reporte-tabla {
+  th {
+    background: #e7effa;
+    color: #0d47a1;
+    white-space: nowrap;
+    padding: 0.85rem;
+    border-bottom-color: #b8cbe4;
+    font-size: 0.87rem;
+  }
+
+  td {
+    padding: 0.8rem;
+    vertical-align: middle;
+    font-size: 0.9rem;
+  }
+}
+
+.personal-celda {
+  min-width: 235px;
+  font-weight: 500;
+}
+
+.licencia-celda {
+  min-width: 200px;
+  max-width: 340px;
+  overflow-wrap: anywhere;
+}
+
+.saldo {
+  display: inline-block;
+  min-width: 40px;
+  padding: 0.35rem 0.65rem;
+  border-radius: 8px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.saldo-positivo {
+  color: #146c43;
+  background: #d1e7dd;
+}
+
+.saldo-agotado {
+  color: #475569;
+  background: #e9ecef;
+}
+
+.saldo-negativo {
+  color: #842029;
+  background: #f8d7da;
+}
+
+.fila-expandida {
+  --bs-table-bg: #edf4ff;
+}
+
+.detalle-periodos {
+  background: #f4f7fc !important;
+
+  table th,
+  table td {
+    white-space: nowrap;
+    padding: 0.6rem;
+  }
+}
+
+.empty-state {
+  text-align: center;
+  color: #6c757d;
+  padding: 3rem 1rem !important;
+}

@@ -83,6 +83,10 @@ import { AbmGruposTurnoComponent } from './frm-abm/abm-grupos-turno/abm-grupos-t
 import { AbmConfiguracionServicioComponent } from './frm-abm/abm-configuracion-servicio/abm-configuracion-servicio.component';
 import { AbmRotacionTurnoComponent } from './frm-abm/abm-rotacion-turno/abm-rotacion-turno.component';
 import { AbmServiciosDtiComponent } from './frm-abm/abm-servicios-dti/abm-servicios-dti.component';
+import { ReportesPersonalComponent } from './frm-abm/reportes/reportes-personal/reportes-personal.component';
+import { PanelSeleccionReportesPersonalComponent } from './componentes/panel-seleccion-reportes-personal/panel-seleccion-reportes-personal.component';
+import { ReporteLicenciasComponent } from './frm-abm/reportes/reporte-licencias/reporte-licencias.component';
+import { EstadisticasPersonalComponent } from './frm-abm/reportes/estadisticas-personal/estadisticas-personal.component';
 
 @NgModule({
   declarations: [
@@ -166,7 +170,10 @@ import { AbmServiciosDtiComponent } from './frm-abm/abm-servicios-dti/abm-servic
     AbmConfiguracionServicioComponent,
     AbmRotacionTurnoComponent,
     AbmServiciosDtiComponent,
-    
+    ReportesPersonalComponent,
+    PanelSeleccionReportesPersonalComponent,
+    ReporteLicenciasComponent,
+    EstadisticasPersonalComponent
   ],
 
   imports: [

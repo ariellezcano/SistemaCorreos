@@ -116,7 +116,7 @@ export class PanelSeleccionPersonalComponent implements OnInit {
   }
 
   // ==========================================
-  // REPORTES
+  // REPORTES DE PERSONAL
   // ==========================================
 
   irAReportes(): void {
@@ -124,7 +124,9 @@ export class PanelSeleccionPersonalComponent implements OnInit {
       return;
     }
 
-    this.moduloEnDesarrollo('Reportes de personal');
+    this.navbarService.setModo('personal');
+
+    this.router.navigate(['/pages/reportes_personal']);
   }
 
   // ==========================================

@@ -12,6 +12,7 @@ export const environment = {
   // API PERSONAS
 
   URLPersona: 'https://policiadigital.chaco.gob.ar:9090/api_sistemas/policia',
+  URLContratado: 'https://policiadigital.chaco.gob.ar:9090/api_sistemas/contratado/getDniContratado/,',
 
   // API UNIDADES
 

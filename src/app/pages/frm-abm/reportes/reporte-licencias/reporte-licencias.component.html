@@ -1,0 +1,327 @@
+<div class="container-fluid px-4 px-lg-5 py-4">
+  <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+    <div>
+      <h2 class="fw-bold text-primary mb-1">
+        <i class="bi bi-calendar-check-fill me-2"></i>
+        Reporte de licencias
+      </h2>
+      <p class="text-muted mb-0">
+        Consulta de licencias otorgadas, saldos y fraccionamientos del personal.
+      </p>
+    </div>
+    <button type="button" class="btn btn-outline-secondary" (click)="volver()">
+      <i class="bi bi-arrow-left me-2"></i>Volver a reportes
+    </button>
+  </div>
+
+  <div class="alert alert-warning" *ngIf="!puedeConsultar">
+    <i class="bi bi-shield-exclamation me-2"></i>
+    No posee permisos para consultar este reporte.
+  </div>
+
+  <ng-container *ngIf="puedeConsultar">
+    <div class="card shadow-sm border-0 rounded-4 mb-4">
+      <div class="cabecera-principal">
+        <h5 class="mb-0">
+          <i class="bi bi-search me-2"></i>Filtros de consulta
+        </h5>
+      </div>
+
+      <div class="card-body p-3 p-lg-4">
+        <form (ngSubmit)="consultar(1)">
+          <fieldset [disabled]="cargando">
+            <div class="row g-3 align-items-end">
+              <div class="col-sm-4 col-lg-2">
+                <label class="form-label fw-semibold" for="anioLicencia">Año de licencia</label>
+                <input
+                  id="anioLicencia" name="anio" type="number"
+                  class="form-control" min="1900" max="9999" step="1"
+                  [ngModel]="filtro.anio"
+                  (ngModelChange)="cambiarAnio($event)" required
+                />
+              </div>
+              <div class="col-sm-8 col-lg-4">
+                <label class="form-label fw-semibold" for="personalLicencia">Personal</label>
+                <select
+                  id="personalLicencia" name="personal" class="form-select"
+                  [(ngModel)]="filtro.idPersonal"
+                  (ngModelChange)="invalidarResultado()"
+                >
+                  <option [ngValue]="null">Todo el personal</option>
+                  <option *ngFor="let persona of personas" [ngValue]="persona.idPersonal">
+                    {{ nombrePersonal(persona) }}
+                  </option>
+                </select>
+              </div>
+              <div class="col-sm-4 col-lg-2">
+                <label class="form-label fw-semibold" for="tipoLicencia">Tipo de licencia</label>
+                <select
+                  id="tipoLicencia" name="tipo" class="form-select"
+                  [(ngModel)]="filtro.tipoLicencia"
+                  (ngModelChange)="invalidarResultado()"
+                >
+                  <option value="">Todos</option>
+                  <option *ngFor="let tipo of tipos" [value]="tipo">{{ tipo }}</option>
+                </select>
+              </div>
+              <div class="col-sm-4 col-lg-2">
+                <label class="form-label fw-semibold" for="estadoLicencia">Estado</label>
+                <select
+                  id="estadoLicencia" name="estado" class="form-select"
+                  [(ngModel)]="filtro.estado"
+                  (ngModelChange)="invalidarResultado()"
+                >
+                  <option value="">Todos</option>
+                  <option *ngFor="let estado of estados" [value]="estado">{{ estado }}</option>
+                </select>
+              </div>
+              <div class="col-sm-4 col-lg-2">
+                <label class="form-label fw-semibold" for="saldoLicencia">Saldo</label>
+                <select
+                  id="saldoLicencia" name="saldo" class="form-select"
+                  [(ngModel)]="filtro.saldo"
+                  (ngModelChange)="invalidarResultado()"
+                >
+                  <option value="">Todos</option>
+                  <option value="CON_SALDO">Con saldo</option>
+                  <option value="SIN_SALDO">Sin saldo ordinario</option>
+                  <option value="VIAJE_DISPONIBLE">Viaje disponible</option>
+                </select>
+              </div>
+            </div>
+
+            <small class="text-muted d-block mt-3">
+              Al cambiar el año, consultá primero para cargar el personal, los tipos
+              y los estados de las licencias correspondientes.
+            </small>
+
+            <div class="d-flex flex-wrap justify-content-end gap-2 mt-3">
+              <button type="button" class="btn btn-outline-secondary" (click)="limpiar()">
+                <i class="bi bi-arrow-counterclockwise me-2"></i>Limpiar filtros
+              </button>
+              <button type="submit" class="btn btn-primary">
+                <i class="bi bi-search me-2"></i>Consultar
+              </button>
+            </div>
+          </fieldset>
+        </form>
+      </div>
+    </div>
+
+    <div class="alert alert-info" role="note">
+      <i class="bi bi-info-circle-fill me-2"></i>
+      Se consideran las licencias y los fraccionamientos habilitados.
+      Los saldos incluyen todos los períodos registrados de cada licencia;
+      los días de viaje se muestran por separado. Los días registrados incluyen
+      períodos futuros ya cargados.
+    </div>
+
+    <div *ngIf="cargando" class="card border-0 shadow-sm p-4 text-center" role="status">
+      <div class="spinner-border text-primary mx-auto mb-3"></div>
+      Consultando licencias...
+    </div>
+
+    <div *ngIf="errorConsulta" class="alert alert-danger" role="alert">
+      <i class="bi bi-exclamation-triangle-fill me-2"></i>{{ errorConsulta }}
+    </div>
+
+    <ng-container *ngIf="resultado as datos">
+      <div class="row row-cols-2 row-cols-md-3 row-cols-xl-5 g-3 mb-4">
+        <div class="col">
+          <div class="resumen-card h-100">
+            <i class="bi bi-clipboard-data resumen-icon bg-primary"></i>
+            <small>Licencias registradas</small>
+            <h3>{{ datos.totalRegistros }}</h3>
+          </div>
+        </div>
+        <div class="col">
+          <div class="resumen-card h-100">
+            <i class="bi bi-people-fill resumen-icon bg-info"></i>
+            <small>Personal</small>
+            <h3>{{ datos.totalPersonas }}</h3>
+          </div>
+        </div>
+        <div class="col">
+          <div class="resumen-card h-100">
+            <i class="bi bi-calendar-plus resumen-icon bg-success"></i>
+            <small>Licencias con saldo</small>
+            <h3>{{ datos.conSaldo }}</h3>
+          </div>
+        </div>
+        <div class="col">
+          <div class="resumen-card h-100">
+            <i class="bi bi-calendar-x resumen-icon bg-secondary"></i>
+            <small>Sin saldo ordinario</small>
+            <h3>{{ datos.sinSaldo }}</h3>
+          </div>
+        </div>
+        <div class="col">
+          <div class="resumen-card h-100">
+            <i class="bi bi-geo-alt-fill resumen-icon bg-warning text-dark"></i>
+            <small>Con viaje disponible</small>
+            <h3>{{ datos.conViajeDisponible }}</h3>
+          </div>
+        </div>
+      </div>
+
+      <div class="card border-0 shadow-sm rounded-4 mb-4">
+        <div class="cabecera-resultados d-flex justify-content-between align-items-center flex-wrap gap-3">
+          <div>
+            <h5 class="mb-1">
+              <i class="bi bi-list-check me-2"></i>Licencias del año {{ datos.anio }}
+            </h5>
+            <small>Consulta al {{ fechaVisible(datos.fechaConsulta) }}</small>
+          </div>
+          <span class="badge bg-light text-dark">{{ datos.totalRegistros }} licencias</span>
+        </div>
+
+        <div class="card-body p-0">
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0 reporte-tabla">
+              <thead>
+                <tr>
+                  <th>Personal</th>
+                  <th>Expediente / licencia</th>
+                  <th>Estado</th>
+                  <th class="text-center">Otorgados</th>
+                  <th class="text-center">Registrados</th>
+                  <th class="text-center">Disponibles</th>
+                  <th class="text-center">Viaje</th>
+                  <th class="text-center">Períodos</th>
+                </tr>
+              </thead>
+
+              <tbody>
+                <ng-container *ngFor="let fila of datos.filas; trackBy: trackLicencia">
+                  <tr [class.fila-expandida]="licenciaExpandida === fila.idLicencia">
+                    <td class="personal-celda">{{ nombrePersonal(fila) }}</td>
+                    <td class="licencia-celda">
+                      <div class="fw-semibold">{{ fila.nroExpte || 'Sin expediente' }}</div>
+                      <div>{{ fila.descripcionMotivoLicencia || fila.tipoLicencia || 'Sin tipo' }}</div>
+                      <small class="text-muted">
+                        {{ fila.descripcionTipoLicencia || fila.tipoLicencia }} · {{ unidadVisible(fila) }}
+                      </small>
+                    </td>
+                    <td>
+                      <span class="badge" [ngClass]="claseEstado(fila.estado)">
+                        {{ fila.estado || 'SIN ESTADO' }}
+                      </span>
+                    </td>
+                    <td class="text-center fw-semibold">{{ fila.totalDias }}</td>
+                    <td class="text-center">{{ fila.diasUtilizados }}</td>
+                    <td class="text-center">
+                      <span class="saldo" [ngClass]="claseSaldo(fila.diasDisponibles)">
+                        {{ fila.diasDisponibles }}
+                      </span>
+                    </td>
+                    <td class="text-center text-nowrap">
+                      <ng-container *ngIf="fila.avisoViaje || fila.diasViajeUtilizados > 0; else sinViaje">
+                        <small class="d-block">{{ fila.diasViajeUtilizados }} registrados</small>
+                        <small class="d-block fw-semibold text-success">
+                          {{ fila.diasViajeDisponibles }} disponibles
+                        </small>
+                      </ng-container>
+                      <ng-template #sinViaje>
+                        <span class="text-muted">—</span>
+                      </ng-template>
+                    </td>
+                    <td class="text-center">
+                      <button
+                        type="button"
+                        class="btn btn-sm btn-outline-primary text-nowrap"
+                        [attr.aria-expanded]="licenciaExpandida === fila.idLicencia"
+                        [attr.aria-controls]="'periodos-' + fila.idLicencia"
+                        (click)="alternarPeriodos(fila.idLicencia)"
+                      >
+                        <i class="bi me-1"
+                          [ngClass]="licenciaExpandida === fila.idLicencia ? 'bi-chevron-up' : 'bi-chevron-down'"></i>
+                        {{ fila.cantidadPeriodos }} período(s)
+                      </button>
+                    </td>
+                  </tr>
+                  <tr *ngIf="licenciaExpandida === fila.idLicencia">
+                    <td colspan="8" class="detalle-periodos">
+                      <div [id]="'periodos-' + fila.idLicencia" class="p-2 p-lg-3">
+                        <h6 class="fw-bold text-primary mb-3">
+                          <i class="bi bi-calendar-range me-2"></i>Fraccionamientos registrados
+                        </h6>
+
+                        <table *ngIf="fila.periodos.length > 0; else sinPeriodos"
+                               class="table table-sm table-bordered bg-white mb-0">
+                          <thead>
+                            <tr>
+                              <th>Fecha de notificación</th>
+                              <th>Fecha de finalización</th>
+                              <th class="text-center">Registrados</th>
+                              <th class="text-center">Viaje</th>
+                              <th>Estado del período</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            <tr *ngFor="let periodo of fila.periodos; trackBy: trackPeriodo">
+                              <td>{{ fechaVisible(periodo.fechaNotificacion) }}</td>
+                              <td>{{ fechaVisible(periodo.fechaFinalizacion) }}</td>
+                              <td class="text-center">{{ periodo.diasSacados }}</td>
+                              <td class="text-center">{{ periodo.diasViaje }}</td>
+                              <td>
+                                <span class="badge" [ngClass]="claseEstado(periodo.estado)">
+                                  {{ periodo.estado || 'SIN ESTADO' }}
+                                </span>
+                              </td>
+                            </tr>
+                          </tbody>
+                        </table>
+                        <ng-template #sinPeriodos>
+                          <p class="text-muted mb-0">Esta licencia no tiene fraccionamientos registrados.</p>
+                        </ng-template>
+                      </div>
+                    </td>
+                  </tr>
+                </ng-container>
+
+                <tr *ngIf="datos.filas.length === 0">
+                  <td colspan="8" class="empty-state">
+                    <i class="bi bi-calendar-x fs-3 d-block mb-2"></i>
+                    No se encontraron licencias con estos filtros.
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 border-top p-3">
+            <div class="d-flex align-items-center gap-2">
+              <label for="paginasLicencias" class="small text-muted">Por página:</label>
+              <select
+                id="paginasLicencias" class="form-select form-select-sm w-auto"
+                [ngModel]="filtro.tamanoPagina"
+                (ngModelChange)="cambiarTamanoPagina($event)"
+              >
+                <option [ngValue]="10">10</option>
+                <option [ngValue]="25">25</option>
+                <option [ngValue]="50">50</option>
+                <option [ngValue]="100">100</option>
+              </select>
+            </div>
+
+            <div *ngIf="datos.totalRegistros > 0" class="d-flex align-items-center gap-2">
+              <button type="button" class="btn btn-sm btn-outline-primary"
+                      [disabled]="datos.paginaActual <= 1 || cargando"
+                      (click)="irPagina(datos.paginaActual - 1)">
+                <i class="bi bi-chevron-left me-1"></i>Anterior
+              </button>
+              <span class="small text-muted">
+                Página {{ datos.paginaActual }} de {{ datos.totalPaginas }}
+              </span>
+              <button type="button" class="btn btn-sm btn-outline-primary"
+                      [disabled]="datos.paginaActual >= datos.totalPaginas || cargando"
+                      (click)="irPagina(datos.paginaActual + 1)">
+                Siguiente<i class="bi bi-chevron-right ms-1"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </ng-container>
+  </ng-container>
+</div>

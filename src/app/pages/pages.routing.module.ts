@@ -60,6 +60,10 @@ import { AbmGruposTurnoComponent } from './frm-abm/abm-grupos-turno/abm-grupos-t
 import { AbmConfiguracionServicioComponent } from './frm-abm/abm-configuracion-servicio/abm-configuracion-servicio.component';
 import { AbmRotacionTurnoComponent } from './frm-abm/abm-rotacion-turno/abm-rotacion-turno.component';
 import { AbmServiciosDtiComponent } from './frm-abm/abm-servicios-dti/abm-servicios-dti.component';
+import { ReportesPersonalComponent } from './frm-abm/reportes/reportes-personal/reportes-personal.component';
+import { PanelSeleccionReportesPersonalComponent } from './componentes/panel-seleccion-reportes-personal/panel-seleccion-reportes-personal.component';
+import { ReporteLicenciasComponent } from './frm-abm/reportes/reporte-licencias/reporte-licencias.component';
+import { EstadisticasPersonalComponent } from './frm-abm/reportes/estadisticas-personal/estadisticas-personal.component';
 
 const routes: Routes = [
   {
@@ -370,6 +374,35 @@ const routes: Routes = [
       {
         path: 'abm_servicios_dti',
         component: AbmServiciosDtiComponent,
+        canActivate: [AuthGuard],
+      },
+
+      // ==========================================
+      // REPORTES DE PERSONAL DTI
+      // ==========================================
+
+      // ==========================================
+      // REPORTES DE PERSONAL DTI
+      // ==========================================
+
+      {
+        path: 'reportes_personal',
+        component: PanelSeleccionReportesPersonalComponent,
+        canActivate: [AuthGuard],
+      },
+      {
+        path: 'reportes_personal_historial',
+        component: ReportesPersonalComponent,
+        canActivate: [AuthGuard],
+      },
+      {
+        path: 'reportes_personal_licencias',
+        component: ReporteLicenciasComponent,
+        canActivate: [AuthGuard],
+      },
+       {
+        path: 'reportes_personal_estadisticas',
+        component: EstadisticasPersonalComponent,
         canActivate: [AuthGuard],
       },
     ],
