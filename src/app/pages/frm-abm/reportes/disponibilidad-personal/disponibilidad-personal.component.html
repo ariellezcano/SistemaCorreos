@@ -1,0 +1,545 @@
+<div class="container-fluid px-4 px-lg-5 py-4">
+  <div
+    class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4"
+  >
+    <div>
+      <h2 class="fw-bold text-primary mb-1">
+        <i class="bi bi-people-fill me-2"></i>Disponibilidad del personal
+      </h2>
+      <p class="text-muted mb-0">
+        Situación según licencias registradas y programación oficial.
+      </p>
+    </div>
+    <button type="button" class="btn btn-outline-secondary" (click)="volver()">
+      <i class="bi bi-arrow-left me-2"></i>Volver a reportes
+    </button>
+  </div>
+
+  <div *ngIf="!puedeConsultar" class="alert alert-warning">
+    <i class="bi bi-shield-exclamation me-2"></i>No posee permisos para
+    consultar este reporte.
+  </div>
+
+  <ng-container *ngIf="puedeConsultar">
+    <div class="card border-0 shadow-sm rounded-4 mb-4">
+      <div class="cabecera-principal">
+        <h5 class="mb-0">
+          <i class="bi bi-search me-2"></i>Consulta de disponibilidad
+        </h5>
+      </div>
+      <div class="card-body p-3 p-lg-4">
+        <form (ngSubmit)="consultar()">
+          <fieldset [disabled]="cargando">
+            <div class="row g-3 align-items-end">
+              <div class="col-md-4">
+                <label for="fechaDisponibilidad" class="form-label fw-semibold"
+                  >Fecha de consulta</label
+                >
+                <input
+                  id="fechaDisponibilidad"
+                  name="fecha"
+                  type="date"
+                  class="form-control"
+                  [ngModel]="filtro.fecha"
+                  (ngModelChange)="cambiarFecha($event)"
+                  required
+                />
+              </div>
+              <div class="col-md-4">
+                <label
+                  for="horizonteDisponibilidad"
+                  class="form-label fw-semibold"
+                  >Próximos movimientos</label
+                >
+                <select
+                  id="horizonteDisponibilidad"
+                  name="horizonte"
+                  class="form-select"
+                  [ngModel]="filtro.horizonte"
+                  (ngModelChange)="cambiarHorizonte($event)"
+                >
+                  <option [ngValue]="7">Próximos 7 días</option>
+                  <option [ngValue]="15">Próximos 15 días</option>
+                  <option [ngValue]="30">Próximos 30 días</option>
+                </select>
+              </div>
+              <div
+                class="col-md-4 d-flex flex-wrap gap-2 justify-content-md-end"
+              >
+                <button
+                  type="button"
+                  class="btn btn-outline-primary"
+                  (click)="hoy()"
+                >
+                  <i class="bi bi-calendar-day me-1"></i>Hoy
+                </button>
+                <button type="submit" class="btn btn-primary">
+                  <i class="bi bi-search me-2"></i>Consultar
+                </button>
+              </div>
+            </div>
+          </fieldset>
+        </form>
+      </div>
+    </div>
+    <div class="alert alert-info">
+      <i class="bi bi-info-circle-fill me-2"></i>
+      Sin licencia registrada no significa asistencia efectiva ni disponibilidad
+      garantizada para un horario. Los grupos son los actualmente registrados y
+      las licencias reflejan los períodos vigentes en el registro.
+    </div>
+
+    <div
+      *ngIf="cargando"
+      class="card border-0 shadow-sm p-4 text-center"
+      role="status"
+    >
+      <div class="spinner-border text-primary mx-auto mb-3"></div>
+      Consultando disponibilidad...
+    </div>
+    <div *ngIf="errorConsulta" class="alert alert-danger" role="alert">
+      <i class="bi bi-exclamation-triangle-fill me-2"></i>{{ errorConsulta }}
+    </div>
+
+    <ng-container *ngIf="resultado as datos">
+      <div *ngIf="!datos.tienePlanillaOficial" class="alert alert-warning">
+        <i class="bi bi-calendar-x me-2"></i>
+        No hay planilla oficial para la fecha seleccionada. La situación según
+        licencias sí se puede consultar; si hay continuaciones desde la víspera,
+        aparecerán identificadas.
+      </div>
+
+      <div class="row row-cols-2 row-cols-md-3 row-cols-xl-5 g-3 mb-4">
+        <div class="col">
+          <div class="resumen-card">
+            <i class="bi bi-people-fill resumen-icon bg-primary"></i>
+            <small>Personal consultado</small>
+            <h3>{{ datos.filas.length }}</h3>
+          </div>
+        </div>
+        <div class="col">
+          <div class="resumen-card">
+            <i class="bi bi-person-check-fill resumen-icon bg-success"></i>
+            <small>Sin licencia registrada</small>
+            <h3>{{ disponibles }}</h3>
+          </div>
+        </div>
+        <div class="col">
+          <div class="resumen-card">
+            <i class="bi bi-calendar-x resumen-icon bg-danger"></i>
+            <small>De licencia</small>
+            <h3>{{ licencias }}</h3>
+          </div>
+        </div>
+        <div class="col">
+          <div class="resumen-card">
+            <i
+              class="bi bi-exclamation-triangle-fill resumen-icon bg-warning text-dark"
+            ></i>
+            <small>Requiere revisión</small>
+            <h3>{{ revisar }}</h3>
+          </div>
+        </div>
+        <div class="col">
+          <div class="resumen-card">
+            <i class="bi bi-arrow-return-left resumen-icon bg-info"></i>
+            <small>Reincorporaciones previstas</small>
+            <h3>{{ reincorporaciones }}</h3>
+          </div>
+        </div>
+      </div>
+
+      <!-- GRÁFICOS DEL TOTAL DE LA CONSULTA -->
+      <div class="row g-4 mb-4">
+        <div class="col-xl-5">
+          <div class="card border-0 shadow-sm h-100 rounded-4">
+            <div class="cabecera-grafico">
+              <h5 class="mb-1">
+                <i class="bi bi-pie-chart-fill me-2"></i>Situación del personal
+              </h5>
+              <small>{{ fechaVisible(datos.fecha) }}</small>
+            </div>
+            <div
+              class="card-body d-flex flex-column justify-content-center align-items-center gap-3 p-4"
+            >
+              <div
+                class="grafico-anillo"
+                [style.background]="fondoGrafico"
+                role="img"
+                [attr.aria-label]="
+                  'Sin licencia: ' +
+                  disponibles +
+                  ', de licencia: ' +
+                  licencias +
+                  ', revisar: ' +
+                  revisar
+                "
+              >
+                <div class="centro-anillo">
+                  <strong>{{ datos.filas.length }}</strong>
+                  <small>Integrantes</small>
+                </div>
+              </div>
+              <div class="leyenda w-100">
+                <button
+                  type="button"
+                  class="leyenda-fila"
+                  (click)="cambiarEstado('DISPONIBLE')"
+                >
+                  <span class="punto-leyenda verde"></span
+                  ><span>Sin licencia registrada</span>
+                  <strong
+                    >{{ disponibles }} ({{
+                      porcentaje(disponibles) | number: "1.0-1"
+                    }}%)</strong
+                  >
+                </button>
+                <button
+                  type="button"
+                  class="leyenda-fila"
+                  (click)="cambiarEstado('LICENCIA')"
+                >
+                  <span class="punto-leyenda rojo"></span
+                  ><span>De licencia</span>
+                  <strong
+                    >{{ licencias }} ({{
+                      porcentaje(licencias) | number: "1.0-1"
+                    }}%)</strong
+                  >
+                </button>
+                <button
+                  type="button"
+                  class="leyenda-fila"
+                  (click)="cambiarEstado('REVISAR')"
+                >
+                  <span class="punto-leyenda amarillo"></span
+                  ><span>Requiere revisión</span>
+                  <strong
+                    >{{ revisar }} ({{
+                      porcentaje(revisar) | number: "1.0-1"
+                    }}%)</strong
+                  >
+                </button>
+              </div>
+              <small class="text-muted text-center"
+                >Seleccioná una situación para filtrar el listado.</small
+              >
+            </div>
+          </div>
+        </div>
+
+        <div class="col-xl-7">
+          <div class="card border-0 shadow-sm h-100 rounded-4">
+            <div class="cabecera-grafico">
+              <h5 class="mb-1">
+                <i class="bi bi-bar-chart-fill me-2"></i>Próximos movimientos de
+                licencia
+              </h5>
+              <small
+                >Hasta el {{ fechaVisible(datos.fechaHasta) }} inclusive</small
+              >
+            </div>
+            <div class="card-body p-3 p-lg-4">
+              <div class="d-flex flex-wrap align-items-center gap-3 mb-3">
+                <span class="d-flex align-items-center gap-2"
+                  ><span class="punto-leyenda rojo"></span>
+                  <strong>{{ inicios }}</strong> inicios</span
+                >
+                <span class="d-flex align-items-center gap-2"
+                  ><span class="punto-leyenda verde"></span>
+                  <strong>{{ reincorporaciones }}</strong>
+                  reincorporaciones</span
+                >
+              </div>
+              <div
+                class="grafico-movimientos"
+                *ngIf="diasEventos.length > 0; else sinMovimientos"
+              >
+                <div *ngFor="let dia of diasEventos" class="dia-barras">
+                  <strong class="small">{{ fechaVisible(dia.fecha) }}</strong>
+                  <div class="d-flex flex-column gap-2">
+                    <div class="barra-fila">
+                      <span class="small text-muted">Inicios</span>
+                      <div class="progress">
+                        <div
+                          class="progress-bar bg-danger"
+                          [style.width.%]="anchoEventos(dia.inicios)"
+                          role="progressbar"
+                          aria-label="Inicios de licencia"
+                          [attr.aria-valuenow]="dia.inicios"
+                          aria-valuemin="0"
+                          [attr.aria-valuemax]="maxEventos"
+                        ></div>
+                      </div>
+                      <strong>{{ dia.inicios }}</strong>
+                    </div>
+                    <div class="barra-fila">
+                      <span class="small text-muted">Regresos</span>
+                      <div class="progress">
+                        <div
+                          class="progress-bar bg-success"
+                          [style.width.%]="anchoEventos(dia.reincorporaciones)"
+                          role="progressbar"
+                          aria-label="Reincorporaciones"
+                          [attr.aria-valuenow]="dia.reincorporaciones"
+                          aria-valuemin="0"
+                          [attr.aria-valuemax]="maxEventos"
+                        ></div>
+                      </div>
+                      <strong>{{ dia.reincorporaciones }}</strong>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <ng-template #sinMovimientos>
+                <div class="empty-state">
+                  <i class="bi bi-calendar-check fs-2 d-block mb-2"></i>
+                  No hay movimientos de licencia determinables en el horizonte
+                  seleccionado.
+                </div>
+              </ng-template>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- LISTADO -->
+      <div class="card border-0 shadow-sm rounded-4 mb-4">
+        <div
+          class="cabecera-resultados d-flex flex-wrap align-items-center justify-content-between gap-2"
+        >
+          <h5 class="mb-0">
+            <i class="bi bi-list-check me-2"></i>Situación por integrante
+          </h5>
+          <small>{{ filas.length }} de {{ datos.filas.length }}</small>
+        </div>
+        <div class="card-body pb-2">
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label class="form-label" for="buscarDisponibilidad"
+                >Buscar personal o grupo</label
+              >
+              <input
+                id="buscarDisponibilidad"
+                class="form-control"
+                type="search"
+                [ngModel]="textoFiltro"
+                (ngModelChange)="buscar($event)"
+              />
+            </div>
+            <div class="col-md-4">
+              <label class="form-label" for="estadoDisponibilidad"
+                >Situación</label
+              >
+              <select
+                id="estadoDisponibilidad"
+                class="form-select"
+                [ngModel]="estadoFiltro"
+                (ngModelChange)="cambiarEstado($event)"
+              >
+                <option value="">Todos</option>
+                <option value="DISPONIBLE">Sin licencia registrada</option>
+                <option value="LICENCIA">De licencia</option>
+                <option value="REVISAR">Requiere revisión</option>
+              </select>
+            </div>
+            <div class="col-md-2 d-flex align-items-end">
+              <button
+                type="button"
+                class="btn btn-outline-secondary w-100"
+                (click)="buscar(''); cambiarEstado('')"
+              >
+                Ver todos
+              </button>
+            </div>
+          </div>
+        </div>
+        <div class="table-responsive">
+          <table class="table table-hover align-middle reporte-tabla mb-0">
+            <thead>
+              <tr>
+                <th>Personal</th>
+                <th>Situación</th>
+                <th>Licencia registrada</th>
+                <th>Reincorporación prevista</th>
+                <th>Grupo actual</th>
+                <th class="text-center">Servicios oficiales</th>
+                <th class="text-center">Detalle</th>
+              </tr>
+            </thead>
+            <tbody>
+              <ng-container *ngFor="let fila of filas; trackBy: trackPersona">
+                <tr [class.fila-expandida]="expandido === fila.idPersonal">
+                  <td class="personal-celda">
+                    <strong>{{ nombrePersonal(fila) }}</strong>
+                    <small *ngIf="!fila.activo" class="d-block text-muted"
+                      >Personal histórico</small
+                    >
+                  </td>
+                  <td>
+                    <span class="badge" [ngClass]="claseEstado(fila.estado)">{{
+                      estadoVisible(fila.estado)
+                    }}</span>
+                    <small
+                      *ngIf="fila.advertencia"
+                      class="d-block text-muted advertencia"
+                      >{{ fila.advertencia }}</small
+                    >
+                  </td>
+                  <td>{{ tiposLicencia(fila) }}</td>
+                  <td>{{ fechaVisible(fila.reincorporacionPrevista) }}</td>
+                  <td>{{ fila.gruposActuales.join(" / ") || "—" }}</td>
+                  <td class="text-center">{{ fila.servicios.length }}</td>
+                  <td class="text-center">
+                    <button
+                      type="button"
+                      class="btn btn-sm btn-outline-primary"
+                      [attr.aria-expanded]="expandido === fila.idPersonal"
+                      [attr.aria-controls]="'disp-' + fila.idPersonal"
+                      (click)="alternar(fila.idPersonal)"
+                    >
+                      <i
+                        class="bi me-1"
+                        [ngClass]="
+                          expandido === fila.idPersonal
+                            ? 'bi-chevron-up'
+                            : 'bi-chevron-down'
+                        "
+                      ></i>
+                      {{ expandido === fila.idPersonal ? "Ocultar" : "Ver" }}
+                    </button>
+                  </td>
+                </tr>
+                <tr *ngIf="expandido === fila.idPersonal">
+                  <td colspan="7" class="detalle-celda">
+                    <div class="p-3" [id]="'disp-' + fila.idPersonal">
+                      <div class="row g-3">
+                        <div class="col-lg-5">
+                          <div class="detalle-panel">
+                            <h6 class="fw-bold text-primary">
+                              Licencias registradas para la fecha
+                            </h6>
+                            <div
+                              *ngFor="let l of fila.licencias"
+                              class="py-2 border-bottom"
+                            >
+                              <strong>{{
+                                l.tipoLicencia || "Sin tipo"
+                              }}</strong>
+                              <div class="small">
+                                Desde: {{ fechaVisible(l.desde) }} · Hasta:
+                                {{ fechaVisible(l.hasta) }}
+                              </div>
+                            </div>
+                            <small
+                              *ngIf="fila.licencias.length === 0"
+                              class="text-muted"
+                            >
+                              No se encontraron períodos de licencia que afecten
+                              la fecha.
+                            </small>
+                          </div>
+                        </div>
+                        <div class="col-lg-7">
+                          <div class="detalle-panel">
+                            <h6 class="fw-bold text-primary">
+                              Servicios oficiales del día y continuaciones
+                            </h6>
+                            <div
+                              *ngFor="let s of fila.servicios"
+                              class="py-2 border-bottom"
+                            >
+                              <strong
+                                >{{ s.tipoServicio || "Servicio" }} ·
+                                {{
+                                  s.turno === "MANANA"
+                                    ? "MAÑANA"
+                                    : s.turno || "SIN FRANJA"
+                                }}</strong
+                              >
+                              <div class="small">
+                                {{ fechaVisible(s.fecha) }} · {{ horario(s) }}
+                              </div>
+                              <small
+                                *ngIf="esContinuacion(s)"
+                                class="text-primary"
+                              >
+                                Continuación declarada desde la víspera
+                              </small>
+                            </div>
+                            <small
+                              *ngIf="fila.servicios.length === 0"
+                              class="text-muted"
+                            >
+                              Sin servicios oficiales registrados para esta
+                              consulta.
+                            </small>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </td>
+                </tr>
+              </ng-container>
+              <tr *ngIf="filas.length === 0">
+                <td colspan="7" class="empty-state">
+                  No se encontró personal para el filtro seleccionado.
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card border-0 shadow-sm rounded-4 mb-4">
+        <div class="cabecera-resultados">
+          <h5 class="mb-0">
+            <i class="bi bi-calendar-range me-2"></i>Detalle de próximos
+            movimientos
+          </h5>
+        </div>
+        <div class="table-responsive">
+          <table class="table table-hover align-middle reporte-tabla mb-0">
+            <thead>
+              <tr>
+                <th>Fecha prevista</th>
+                <th>Personal</th>
+                <th>Movimiento</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let evento of datos.eventos">
+                <td>{{ fechaVisible(evento.fecha) }}</td>
+                <td>{{ evento.nombrePersonal }}</td>
+                <td>
+                  <span
+                    class="badge"
+                    [ngClass]="
+                      evento.tipo === 'INICIO' ? 'bg-danger' : 'bg-success'
+                    "
+                  >
+                    {{
+                      evento.tipo === "INICIO"
+                        ? "Inicio de licencia"
+                        : "Reincorporación prevista"
+                    }}
+                  </span>
+                </td>
+              </tr>
+              <tr *ngIf="datos.eventos.length === 0">
+                <td colspan="3" class="empty-state">
+                  Sin movimientos determinables para las próximas fechas.
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <small class="text-muted d-block mb-3">
+        Las reincorporaciones son fechas previstas según los períodos cargados y
+        no acreditan presentación efectiva. Los gráficos representan toda la
+        consulta, aunque se filtre el listado.
+      </small>
+    </ng-container>
+  </ng-container>
+</div>

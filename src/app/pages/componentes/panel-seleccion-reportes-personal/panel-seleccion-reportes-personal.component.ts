@@ -42,6 +42,7 @@ export class PanelSeleccionReportesPersonalComponent implements OnInit {
         'Comparar la distribución de servicios entre los integrantes de la unidad.',
       icono: 'bi bi-diagram-3-fill',
       color: 'bg-info',
+      ruta: '/pages/reportes_personal_balance',
     },
     {
       titulo: 'Reporte de licencias',
@@ -57,6 +58,7 @@ export class PanelSeleccionReportesPersonalComponent implements OnInit {
         'Consultar personal disponible y con licencia en una fecha determinada.',
       icono: 'bi bi-people-fill',
       color: 'icon-violeta',
+      ruta: '/pages/reportes_personal_disponibilidad',
     },
     {
       titulo: 'Informes institucionales',

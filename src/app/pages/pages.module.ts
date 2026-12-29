@@ -87,6 +87,8 @@ import { ReportesPersonalComponent } from './frm-abm/reportes/reportes-personal/
 import { PanelSeleccionReportesPersonalComponent } from './componentes/panel-seleccion-reportes-personal/panel-seleccion-reportes-personal.component';
 import { ReporteLicenciasComponent } from './frm-abm/reportes/reporte-licencias/reporte-licencias.component';
 import { EstadisticasPersonalComponent } from './frm-abm/reportes/estadisticas-personal/estadisticas-personal.component';
+import { BalanceServiciosComponent } from './frm-abm/reportes/balance-servicios/balance-servicios.component';
+import { DisponibilidadPersonalComponent } from './frm-abm/reportes/disponibilidad-personal/disponibilidad-personal.component';
 
 @NgModule({
   declarations: [
@@ -173,7 +175,9 @@ import { EstadisticasPersonalComponent } from './frm-abm/reportes/estadisticas-p
     ReportesPersonalComponent,
     PanelSeleccionReportesPersonalComponent,
     ReporteLicenciasComponent,
-    EstadisticasPersonalComponent
+    EstadisticasPersonalComponent,
+    BalanceServiciosComponent,
+    DisponibilidadPersonalComponent,
   ],
 
   imports: [

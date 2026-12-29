@@ -1,0 +1,260 @@
+<div class="container-fluid px-4 px-lg-5 py-4">
+  <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+    <div>
+      <h2 class="fw-bold text-primary mb-1">
+        <i class="bi bi-diagram-3-fill me-2"></i>Balance de servicios
+      </h2>
+      <p class="text-muted mb-0">Distribución de las asignaciones oficiales del personal DTI.</p>
+    </div>
+    <button type="button" class="btn btn-outline-secondary" (click)="volver()">
+      <i class="bi bi-arrow-left me-2"></i>Volver a reportes
+    </button>
+  </div>
+
+  <div *ngIf="!puedeConsultar" class="alert alert-warning">
+    <i class="bi bi-shield-exclamation me-2"></i>No posee permisos para consultar este reporte.
+  </div>
+
+  <ng-container *ngIf="puedeConsultar">
+    <div class="card border-0 shadow-sm rounded-4 mb-4">
+      <div class="cabecera-principal">
+        <h5 class="mb-0"><i class="bi bi-search me-2"></i>Período de consulta</h5>
+      </div>
+      <div class="card-body p-3 p-lg-4">
+        <form (ngSubmit)="consultar()">
+          <fieldset [disabled]="cargando">
+            <div class="d-flex flex-wrap gap-2 mb-3">
+              <button type="button" class="btn btn-sm btn-outline-primary"
+                      (click)="establecerPeriodo('MES')">Mes actual</button>
+              <button type="button" class="btn btn-sm btn-outline-primary"
+                      (click)="establecerPeriodo('ANTERIOR')">Mes anterior</button>
+              <button type="button" class="btn btn-sm btn-outline-primary"
+                      (click)="establecerPeriodo('ANIO')">Año actual</button>
+            </div>
+            <div class="row g-3 align-items-end">
+              <div class="col-sm-6 col-lg-3">
+                <label for="balanceDesde" class="form-label fw-semibold">Fecha desde</label>
+                <input id="balanceDesde" name="fechaDesde" type="date" class="form-control"
+                       [ngModel]="filtro.fechaDesde" (ngModelChange)="cambiarFecha('fechaDesde', $event)" required />
+              </div>
+              <div class="col-sm-6 col-lg-3">
+                <label for="balanceHasta" class="form-label fw-semibold">Fecha hasta</label>
+                <input id="balanceHasta" name="fechaHasta" type="date" class="form-control"
+                       [ngModel]="filtro.fechaHasta" (ngModelChange)="cambiarFecha('fechaHasta', $event)" required />
+              </div>
+              <div class="col-lg-6 d-flex flex-wrap justify-content-lg-end gap-2">
+                <button type="button" class="btn btn-outline-secondary" (click)="limpiar()">
+                  <i class="bi bi-arrow-counterclockwise me-2"></i>Limpiar filtros
+                </button>
+                <button type="submit" class="btn btn-primary">
+                  <i class="bi bi-search me-2"></i>Consultar
+                </button>
+              </div>
+            </div>
+            <small class="text-muted d-block mt-2">Período máximo: 366 días.</small>
+          </fieldset>
+        </form>
+      </div>
+    </div>
+
+    <div *ngIf="cargando" class="card border-0 shadow-sm p-4 text-center" role="status">
+      <div class="spinner-border text-primary mx-auto mb-3"></div>Consultando balance...
+    </div>
+
+    <div *ngIf="errorConsulta" class="alert alert-danger" role="alert">
+      <i class="bi bi-exclamation-triangle-fill me-2"></i>{{ errorConsulta }}
+    </div>
+
+    <ng-container *ngIf="resultado as datos">
+      <div class="alert alert-warning" *ngIf="datos.diasConPlanilla < datos.diasPeriodo">
+        <i class="bi bi-calendar-x me-2"></i>
+        Hay {{ datos.diasPeriodo - datos.diasConPlanilla }} días del período sin planilla oficial vigente.
+        No se consideran días disponibles para la comparación ajustada.
+      </div>
+
+      <div class="row row-cols-2 row-cols-lg-5 g-3 mb-4">
+        <div class="col">
+          <div class="resumen-card">
+            <i class="bi bi-calendar-check resumen-icon bg-primary"></i>
+            <small>Días con planilla oficial</small>
+            <h3>{{ datos.diasConPlanilla }} <small class="d-inline">/ {{ datos.diasPeriodo }}</small></h3>
+          </div>
+        </div>
+        <div class="col">
+          <div class="resumen-card">
+            <i class="bi bi-people-fill resumen-icon bg-info"></i>
+            <small>Personal mostrado</small><h3>{{ filas.length }}</h3>
+          </div>
+        </div>
+        <div class="col">
+          <div class="resumen-card">
+            <i class="bi bi-clipboard-data resumen-icon bg-primary"></i>
+            <small>Asignaciones</small><h3>{{ totalServicios }}</h3>
+          </div>
+        </div>
+        <div class="col">
+          <div class="resumen-card">
+            <i class="bi bi-calendar-week resumen-icon bg-success"></i>
+            <small>Turnos</small><h3>{{ totalTurnos }}</h3>
+          </div>
+        </div>
+        <div class="col">
+          <div class="resumen-card">
+            <i class="bi bi-star-fill resumen-icon bg-warning text-dark"></i>
+            <small>Especiales</small><h3>{{ totalEspeciales }}</h3>
+          </div>
+        </div>
+      </div>
+
+      <div class="card border-0 shadow-sm rounded-4 mb-4">
+        <div class="cabecera-resultados">
+          <h5 class="mb-1"><i class="bi bi-bar-chart-fill me-2"></i>Comparación de servicios</h5>
+          <small>{{ fechaVisible(datos.fechaDesde) }} al {{ fechaVisible(datos.fechaHasta) }}</small>
+        </div>
+        <div class="card-body p-3 p-lg-4">
+          <div class="row g-3 align-items-end mb-3">
+            <div class="col-lg-4">
+              <label for="balanceMetrica" class="form-label fw-semibold">Indicador</label>
+              <select id="balanceMetrica" class="form-select"
+                      [ngModel]="metrica" (ngModelChange)="cambiarMetrica($event)">
+                <option *ngFor="let item of metricas" [ngValue]="item.valor">{{ item.label }}</option>
+              </select>
+            </div>
+            <div class="col-lg-4">
+              <label for="balanceModo" class="form-label fw-semibold">Comparación</label>
+              <select id="balanceModo" class="form-select"
+                      [ngModel]="modo" (ngModelChange)="cambiarModo($event)">
+                <option value="TOTAL">Cantidad total del período</option>
+                <option value="AJUSTADO">Por cada 7 días disponibles</option>
+              </select>
+            </div>
+            <div class="col-lg-4">
+              <div class="form-check mb-2">
+                <input id="balanceActivos" type="checkbox" class="form-check-input"
+                       [ngModel]="soloActivos" (ngModelChange)="cambiarPoblacion($event)" />
+                <label for="balanceActivos" class="form-check-label">Solo personal actualmente activo</label>
+              </div>
+            </div>
+          </div>
+
+          <div class="alert alert-info mb-3" *ngIf="modo === 'AJUSTADO'">
+            <i class="bi bi-info-circle-fill me-2"></i>
+            Se divide el indicador por los días con planilla oficial, dentro de la pertenencia
+            a la unidad y sin licencia, y se multiplica por 7.
+            Es una referencia descriptiva: no representa una obligación de servicio,
+            ni considera la elegibilidad específica de cada grupo o franja.
+          </div>
+          <div *ngIf="metrica === 'minutosProgramados' && sinDuracion > 0" class="alert alert-warning mb-3">
+            <i class="bi bi-clock-history me-2"></i>
+            Hay {{ sinDuracion }} asignaciones sin duración determinada.
+            Las personas afectadas no intervienen en la comparación de horas,
+            aunque sus horas programadas registradas se muestran en la tabla.
+          </div>
+          <div class="promedio-panel mb-4">
+            <div>
+              <small>Promedio descriptivo · {{ etiquetaMetrica }}</small>
+              <h3 class="mb-0">{{ numero(promedio) }} <small>{{ unidadComparacion }}</small></h3>
+            </div>
+            <div class="text-muted small">
+              {{ personasIncluidas }} de {{ filas.length }} integrantes incluidos
+            </div>
+          </div>
+
+          <div *ngFor="let item of comparacion; trackBy: trackComparacion" class="comparacion-fila">
+            <div class="d-flex flex-wrap justify-content-between align-items-baseline gap-2 mb-1">
+              <div>
+                <strong>{{ nombrePersonal(item.persona) }}</strong>
+                <small *ngIf="!item.persona.activo" class="text-muted ms-2">Histórico</small>
+              </div>
+              <div class="text-end" *ngIf="item.valor !== null">
+                <strong class="text-primary">{{ numero(item.valor) }}</strong>
+                <small class="text-muted ms-2">Dif. promedio: {{ diferenciaVisible(item.diferencia) }}</small>
+              </div>
+              <small *ngIf="item.valor === null" class="text-muted">{{ item.motivo }}</small>
+            </div>
+            <div *ngIf="item.valor !== null" class="progress barra-comparacion">
+              <div class="progress-bar bg-primary" [style.width.%]="item.ancho"
+                   role="progressbar" [attr.aria-label]="nombrePersonal(item.persona)"
+                   [attr.aria-valuenow]="item.ancho" aria-valuemin="0" aria-valuemax="100"></div>
+            </div>
+          </div>
+          <p *ngIf="comparacion.length === 0" class="text-muted text-center mb-0">
+            No se encontró personal para la consulta.
+          </p>
+        </div>
+      </div>
+
+      <div class="card border-0 shadow-sm rounded-4 mb-4">
+        <div class="cabecera-resultados">
+          <h5 class="mb-0"><i class="bi bi-table me-2"></i>Detalle del balance</h5>
+        </div>
+        <div class="table-responsive">
+          <table class="table table-hover align-middle reporte-tabla mb-0">
+            <thead>
+              <tr>
+                <th>Personal</th>
+                <th class="text-center">Días unidad</th>
+                <th class="text-center">Con licencia</th>
+                <th class="text-center">Disponibles</th>
+                <th class="text-center">Habituales</th>
+                <th class="text-center">Turnos</th>
+                <th class="text-center">Especiales</th>
+                <th class="text-center">Mañana / tarde</th>
+                <th class="text-center">Reemplazos</th>
+                <th class="text-center">Total</th>
+                <th class="text-center">Horas programadas</th>
+                <th>Observaciones</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let fila of filas; trackBy: trackPersona">
+                <td class="personal-celda">
+                  <strong>{{ nombrePersonal(fila) }}</strong>
+                  <small *ngIf="!fila.activo" class="d-block text-muted">Personal histórico</small>
+                </td>
+                <td class="text-center">{{ numero(fila.diasUnidad) }}</td>
+                <td class="text-center">{{ numero(fila.diasConLicencia) }}</td>
+                <td class="text-center fw-semibold text-primary">{{ numero(fila.diasDisponibles) }}</td>
+                <td class="text-center">{{ fila.habituales }}</td>
+                <td class="text-center">{{ fila.turnos }}</td>
+                <td class="text-center">{{ fila.especiales }}</td>
+                <td class="text-center text-nowrap">
+                  {{ fila.manana }} / {{ fila.tarde }}
+                  <small *ngIf="fila.sinFranja" class="d-block text-muted">Sin franja: {{ fila.sinFranja }}</small>
+                </td>
+                <td class="text-center">{{ fila.reemplazos }}</td>
+                <td class="text-center fw-bold">
+                  {{ fila.totalServicios }}
+                  <small *ngIf="fila.otros" class="d-block text-muted">Otros: {{ fila.otros }}</small>
+                </td>
+                <td class="text-center text-nowrap">
+                  {{ fila.totalServicios > 0 && fila.sinDuracion === fila.totalServicios
+                       ? '—' : horas(fila.minutosProgramados) }}
+                  <small *ngIf="fila.sinDuracion > 0" class="d-block text-muted">
+                    {{ fila.sinDuracion }} sin duración
+                  </small>
+                </td>
+                <td class="observacion">
+                  <span *ngIf="!fila.comparable" class="text-muted">
+                    {{ fila.motivoNoComparable }}
+                  </span>
+                  <span *ngIf="fila.comparable" class="text-muted">—</span>
+                </td>
+              </tr>
+              <tr *ngIf="filas.length === 0">
+                <td colspan="12" class="text-center text-muted p-4">No hay personal para mostrar.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <small class="text-muted d-block mb-3">
+        Los reemplazos ya están incluidos en cada tipo de servicio.
+        Las horas se suman por asignación, incluso si se superponen; no acreditan asistencia.
+        Los servicios nocturnos se atribuyen al día de inicio.
+        Los días de licencia se deduplican y reflejan los períodos actualmente registrados.
+        Las diferencias del promedio no constituyen una calificación del personal.
+      </small>
+    </ng-container>
+  </ng-container>
+</div>
