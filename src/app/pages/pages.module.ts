@@ -89,6 +89,7 @@ import { ReporteLicenciasComponent } from './frm-abm/reportes/reporte-licencias/
 import { EstadisticasPersonalComponent } from './frm-abm/reportes/estadisticas-personal/estadisticas-personal.component';
 import { BalanceServiciosComponent } from './frm-abm/reportes/balance-servicios/balance-servicios.component';
 import { DisponibilidadPersonalComponent } from './frm-abm/reportes/disponibilidad-personal/disponibilidad-personal.component';
+import { PlanillaAnualLicenciasComponent } from './frm-abm/reportes/planilla-anual-licencias/planilla-anual-licencias.component';
 
 @NgModule({
   declarations: [
@@ -178,6 +179,7 @@ import { DisponibilidadPersonalComponent } from './frm-abm/reportes/disponibilid
     EstadisticasPersonalComponent,
     BalanceServiciosComponent,
     DisponibilidadPersonalComponent,
+    PlanillaAnualLicenciasComponent
   ],
 
   imports: [

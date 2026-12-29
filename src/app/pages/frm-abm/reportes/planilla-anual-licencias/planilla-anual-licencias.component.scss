@@ -1,0 +1,166 @@
+:host {
+  display: block;
+  --personal: 350px;
+  --anio: 44px;
+  --dias: 60px;
+  --prox: 44px;
+  --dia: 23px;
+  --fijas: calc(var(--personal) + var(--anio) + var(--dias) + var(--prox));
+}
+.planilla-scroll {
+  overflow: auto;
+  max-height: 72vh;
+  border: 1px solid #777;
+  background: #fff;
+  isolation: isolate;
+  color: #000;
+}
+.planilla {
+  width: max-content;
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 0;
+  font: 12px/1.15 Arial, Helvetica, sans-serif;
+  background: #fff;
+  color: #000;
+}
+.col-personal { width: var(--personal); }
+.col-anio { width: var(--anio); }
+.col-dias { width: var(--dias); }
+.col-prox { width: var(--prox); }
+.col-dia { width: var(--dia); }
+.planilla td, .planilla th {
+  box-sizing: border-box;
+  height: 20px;
+  padding: 1px 2px;
+  border-right: 1px solid #ddd;
+  border-bottom: 1px solid #ddd;
+  text-align: center;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+.dia { width: var(--dia); min-width: var(--dia); max-width: var(--dia); overflow: hidden; }
+.fija-personal, .fija-anio, .fija-dias, .fija-prox, .fija-bloque {
+  position: sticky;
+  background: white;
+  z-index: 2;
+}
+.fija-personal { left: 0; width: var(--personal); min-width: var(--personal); max-width: var(--personal); }
+.fija-anio { left: var(--personal); width: var(--anio); }
+.fija-dias { left: calc(var(--personal) + var(--anio)); width: var(--dias); }
+.fija-prox { left: calc(var(--personal) + var(--anio) + var(--dias)); width: var(--prox); border-right-color: #222 !important; }
+.fija-bloque { left: 0; }
+.blanca { background: white; }
+.negro { color: #fff; background: #000; font-weight: bold; }
+thead th { white-space: nowrap; overflow: hidden; position: sticky; z-index: 3; height: 20px; background: #fff; }
+thead tr:nth-child(1) th { top: 0; }
+thead tr:nth-child(2) th { top: 20px; }
+thead tr:nth-child(3) th { top: 40px; border-bottom-color: #000; }
+thead .fija-personal, thead .fija-bloque, thead .fija-anio, thead .fija-dias, thead .fija-prox { z-index: 5; }
+.fila-turno th { font-weight: 700; }
+.planilla .nombre { text-align: left; overflow: hidden; text-overflow: ellipsis; padding-left: 3px; font-weight: 700; }
+.nombre-0 { background: #e9eedb; }
+.nombre-1 { background: #fde9d9; }
+.nombre-2 { background: #e3dceb; }
+.nombre-3 { background: #dce6f1; }
+.nombre-4 { background: #d9d9d9; }
+.nombre-5 { background: #f3dddd; }
+.fila-persona .fija-anio, .fila-persona .fija-dias, .fila-persona .fija-prox { font-weight: 600; }
+.mes-1 { background: #fac090; }
+.mes-2 { background: #c5d9ef; }
+.mes-3 { background: #dce6f1; }
+.no-laboral { background: #eee; }
+.grupo-1 { background: #ffc000 !important; color: #000; }
+.grupo-2 { background: #92d050 !important; color: #000; }
+.grupo-3 { background: #ffff00 !important; color: #000; }
+.rotacion-anulada { background: #ddd !important; color: #7f1d1d; }
+.rotacion-conflicto { background: #f8d7da !important; }
+.inicio-mes { border-left: 1px solid #444; }
+.planilla .licencia-anual, .planilla .licencia-no_computa,
+.planilla .licencia-invierno, .planilla .licencia-viaje,
+.planilla .licencia-revisar, .planilla .licencia-solapada {
+  border-bottom: 1px solid #222;
+  border-top: 1px solid #222;
+  padding: 0;
+}
+.licencia-anual { background: #fff; border-right: 1px solid #333 !important; }
+.licencia-no_computa { border-right-color: #333 !important; }
+.licencia-invierno { background: #b9d9f6 !important; color: #073568; border-right: 1px solid #333 !important; }
+.licencia-viaje { background: #efc0f4 !important; color: #582061; border-right: 1px solid #333 !important; }
+.licencia-revisar { background: #fee2e2 !important; color: #9c1919; }
+.licencia-solapada { background: #f8b4b4 !important; color: #8a1111; font-weight: bold; }
+.boton-celda {
+  display: block; width: 100%; height: 18px; border: 0; border-radius: 0;
+  padding: 0; background: transparent; color: inherit; font: inherit;
+  line-height: 18px; cursor: pointer;
+}
+.boton-celda:focus-visible { outline: 2px solid #0755ac; outline-offset: -2px; }
+.mes-pie { border: 1px solid #555; font-weight: 700; }
+.planilla .pie-izq, .planilla .feriados-pie { vertical-align: top; padding: 0; }
+.titulo-grupos { display: block; color: white; background: black; padding: 2px; text-align: center; }
+.grupo-pie {
+  text-align: left; white-space: normal; overflow-wrap: anywhere; padding: 2px 3px;
+  max-width: var(--personal); font-weight: 700;
+}
+.feriado { border-bottom: 1px solid #555; padding: 2px 4px; white-space: normal; }
+.feriados-pie { border-left: 1px solid #555; }
+.sin-personal { color: #666; font-style: italic; }
+.leyenda { font-size: 12px; }
+.muestra {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 25px; height: 20px; color: #000; border: 1px solid #777; font-weight: bold;
+}
+@media (max-width: 850px) {
+  :host { --personal: 188px; --anio: 36px; --dias: 46px; --prox: 38px; --dia: 23px; }
+  .planilla { font-size: 11px; }
+}
+@media (max-width: 420px) {
+  :host { --personal: 128px; --anio: 33px; --dias: 41px; --prox: 33px; }
+  .planilla { font-size: 10px; }
+}
+
+// ======================================================
+// ROTACIÓN: PINTAR TODA LA COLUMNA DEL DÍA PROGRAMADO
+// (encabezados, sábados, domingos, feriados y personal)
+// ======================================================
+.planilla th.grupo-1,
+.planilla td.grupo-1 {
+  background: #ffc000 !important;
+  box-shadow: none !important;
+}
+
+.planilla th.grupo-2,
+.planilla td.grupo-2 {
+  background: #92d050 !important;
+  box-shadow: none !important;
+}
+
+.planilla th.grupo-3,
+.planilla td.grupo-3 {
+  background: #ffff00 !important;
+  box-shadow: none !important;
+}
+
+// La numeración y las advertencias de licencia permanecen visibles.
+// Se mantiene el color del turno y se diferencia la excepción por borde.
+.planilla td:is(.grupo-1, .grupo-2, .grupo-3).licencia-invierno {
+  outline: 1px solid #073568;
+  outline-offset: -2px;
+  color: #073568;
+  font-weight: 700;
+}
+
+.planilla td:is(.grupo-1, .grupo-2, .grupo-3).licencia-viaje {
+  outline: 1px solid #582061;
+  outline-offset: -2px;
+  color: #582061;
+  font-weight: 700;
+}
+
+.planilla td:is(.grupo-1, .grupo-2, .grupo-3).licencia-revisar,
+.planilla td:is(.grupo-1, .grupo-2, .grupo-3).licencia-solapada {
+  outline: 2px solid #9c1919;
+  outline-offset: -2px;
+  color: #9c1919;
+  font-weight: 700;
+}

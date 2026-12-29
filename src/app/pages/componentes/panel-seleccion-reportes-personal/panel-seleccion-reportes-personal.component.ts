@@ -61,6 +61,13 @@ export class PanelSeleccionReportesPersonalComponent implements OnInit {
       ruta: '/pages/reportes_personal_disponibilidad',
     },
     {
+      titulo: 'Planilla anual de licencias',
+      descripcion: 'Calendario de licencias anuales y de invierno con feriados y rotación de grupos.',
+      icono: 'bi bi-calendar3',
+      color: 'bg-primary',
+      ruta: '/pages/reportes_personal_planilla_anual',
+    },
+    {
       titulo: 'Informes institucionales',
       descripcion:
         'Generar reportes institucionales en formatos PDF y Excel.',

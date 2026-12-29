@@ -182,7 +182,7 @@
                 <tr>
                   <th>Personal</th>
                   <th>Expediente / licencia</th>
-                  <th>Estado</th>
+                  <!-- <th>Estado</th> -->
                   <th class="text-center">Otorgados</th>
                   <th class="text-center">Registrados</th>
                   <th class="text-center">Disponibles</th>
@@ -202,11 +202,11 @@
                         {{ fila.descripcionTipoLicencia || fila.tipoLicencia }} · {{ unidadVisible(fila) }}
                       </small>
                     </td>
-                    <td>
+                    <!-- <td>
                       <span class="badge" [ngClass]="claseEstado(fila.estado)">
                         {{ fila.estado || 'SIN ESTADO' }}
                       </span>
-                    </td>
+                    </td> -->
                     <td class="text-center fw-semibold">{{ fila.totalDias }}</td>
                     <td class="text-center">{{ fila.diasUtilizados }}</td>
                     <td class="text-center">
