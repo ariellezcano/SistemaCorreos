@@ -51,7 +51,58 @@ export class LstPersonalDtiComponent implements OnInit {
   // ==========================================
 
   doFound(event: PersonalDTI[]): void {
+    // Conservar el orden global aplicado por SQL antes de la paginación.
     this.items = event;
+  }
+
+  // ==========================================
+  // VISUALIZAR PLAZA
+  // ==========================================
+
+  private jerarquiaNormalizada(jerarquia: string | null | undefined): string {
+    return String(jerarquia ?? '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toUpperCase()
+      .replace(/[.°ºª]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  plazaVisible(item: PersonalDTI): string {
+    const jerarquia = this.jerarquiaNormalizada(item.jerarquia);
+
+    // Jefes, oficiales y contratados: la columna queda vacía.
+    if (
+      !/^(?:(?:SUBOFICIAL|SARGENTO|CABO)(?:\s|$)|(?:AGENTE|PERSONAL DE TROPA)$)/.test(
+        jerarquia
+      )
+    ) {
+      return '';
+    }
+
+    // Mostrar solo plazas numéricas válidas y mayores a cero.
+    // La columna ya se llama Plaza: no hace falta repetir el prefijo.
+    const plaza = String(item.plaza ?? '')
+      .trim()
+      .toUpperCase()
+      .replace(/^(?:PLAZA|PZA)\.?\s*/, '')
+      .replace(/^N[.°ºª]*\s*/, '')
+      .trim();
+
+    const digitos = /^[0-9]{1,3}(?:\.[0-9]{3})+$/.test(plaza)
+      ? plaza.replace(/\./g, '')
+      : plaza;
+
+    if (!/^[0-9]+$/.test(digitos)) {
+      return '';
+    }
+
+    const numero = Number(digitos);
+
+    return Number.isInteger(numero) && numero > 0 && numero <= 2147483647
+      ? plaza
+      : '';
   }
 
   // ==========================================
