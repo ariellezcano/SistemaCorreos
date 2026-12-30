@@ -30,6 +30,138 @@ import {
   ResultadoCopiaSemanaServicio,
 } from 'src/app/modelos/componentes/planillaServicio';
 
+// ======================================================
+// ORDEN INSTITUCIONAL DEL PERSONAL (SOLO PRESENTACION)
+// ======================================================
+// Escala de mayor a menor. Los alias no alteran los datos guardados.
+// Las jerarquías no reconocidas conservan un orden alfabético antes
+// del personal contratado hasta que se revise su denominación.
+const PRIORIDAD_JERARQUIA_SERVICIOS: Readonly<Record<string, number>> = {
+  'COMISARIO GENERAL': 10,
+  'COMISARIO MAYOR': 20,
+  'COMISARIO INSPECTOR': 30,
+  'COMISARIO PRINCIPAL': 40,
+  'COMISARIO': 50,
+  'SUBCOMISARIO': 60,
+  'OFICIAL PRINCIPAL': 70,
+  'OFICIAL AUXILIAR': 80,
+  'OFICIAL AYUDANTE': 90,
+  'OFICIAL SUBAYUDANTE': 95,
+  'OFICIAL SUB AYUDANTE': 95,
+  'SUBOFICIAL MAYOR': 100,
+  'SUBOFICIAL PRINCIPAL': 110,
+  'SARGENTO AYUDANTE': 120,
+  'SARGENTO AYTE': 120,
+  'SARGENTO PRIMERO': 130,
+  'SARGENTO 1': 130,
+  'SARGENTO 1RO': 130,
+  'SARGENTO 1ER': 130,
+  'SARGENTO': 140,
+  'CABO PRIMERO': 150,
+  'CABO 1': 150,
+  'CABO 1RO': 150,
+  'CABO 1ER': 150,
+  'CABO': 160,
+  'AGENTE': 170,
+  'PERSONAL DE TROPA': 170,
+  'CONTRATADO': 1000,
+};
+
+type PersonaOrdenServicio = {
+  jerarquia?: unknown;
+  plaza?: unknown;
+  apellido?: unknown;
+  nombre?: unknown;
+  id: number;
+};
+
+const comparadorNombresServicio = new Intl.Collator('es-AR', {
+  sensitivity: 'accent',
+});
+
+function prioridadJerarquiaServicio(valor: unknown): number {
+  const clave = String(valor ?? '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toUpperCase()
+    .replace(/[.°ºª]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  return Object.prototype.hasOwnProperty.call(PRIORIDAD_JERARQUIA_SERVICIOS, clave)
+    ? PRIORIDAD_JERARQUIA_SERVICIOS[clave] : 900;
+}
+
+function plazaParaOrdenServicio(valor: unknown, jerarquia: number): number {
+  // Los oficiales/jefes y contratados no se ordenan por plaza.
+  const sinPlaza = Number.MAX_SAFE_INTEGER;
+  if (jerarquia < 100 || jerarquia > 170) return sinPlaza;
+
+  let cadena = String(valor ?? '').trim().toUpperCase();
+  cadena = cadena.replace(/^(?:PLAZA|PZA)\.?\s*/, '');
+  cadena = cadena.replace(/^N[.°ºª]*\s*/, '').trim();
+
+  // Admitir plazas numéricas y separador de miles de uso local.
+  if (/^[0-9]{1,3}(?:\.[0-9]{3})+$/.test(cadena)) {
+    cadena = cadena.replace(/\./g, '');
+  }
+
+  if (!/^[0-9]+$/.test(cadena)) return sinPlaza;
+  const plaza = Number(cadena);
+  return Number.isSafeInteger(plaza) && plaza > 0 && plaza <= 2147483647
+    ? plaza : sinPlaza;
+}
+
+function compararPersonalServicio(
+  a: PersonaOrdenServicio, b: PersonaOrdenServicio,
+  integrantesGrupo?: readonly number[]
+): number {
+  const jerarquiaA = prioridadJerarquiaServicio(a.jerarquia);
+  const jerarquiaB = prioridadJerarquiaServicio(b.jerarquia);
+
+  // Contratado siempre al final, aun si integra el grupo del día.
+  const contratadoA = jerarquiaA === 1000;
+  const contratadoB = jerarquiaB === 1000;
+  if (contratadoA !== contratadoB) return contratadoA ? 1 : -1;
+
+  // Exclusivo de la selección del día. No se usa en las planillas ni
+  // en la selección múltiple, porque allí pueden intervenir otros grupos.
+  if (integrantesGrupo && !contratadoA && !contratadoB) {
+    const grupoA = integrantesGrupo.includes(a.id) ? 0 : 1;
+    const grupoB = integrantesGrupo.includes(b.id) ? 0 : 1;
+    if (grupoA !== grupoB) return grupoA - grupoB;
+  }
+
+  return jerarquiaA - jerarquiaB ||
+    plazaParaOrdenServicio(a.plaza, jerarquiaA) -
+      plazaParaOrdenServicio(b.plaza, jerarquiaB) ||
+    comparadorNombresServicio.compare(String(a.apellido ?? '').trim(), String(b.apellido ?? '').trim()) ||
+    comparadorNombresServicio.compare(String(a.nombre ?? '').trim(), String(b.nombre ?? '').trim()) ||
+    a.id - b.id;
+}
+
+function datosPersonalSemanaOrden(p: PersonalSemanaServicio): PersonaOrdenServicio {
+  return {
+    jerarquia: p.jerarquia,
+    plaza: p.plaza,
+    apellido: p.apellido,
+    nombre: p.nombre,
+    id: p.idPersonal,
+  };
+}
+
+// Se usan los nombres/jerarquía/plaza propios de la asignación.
+// Nunca se sustituyen los datos guardados de una versión histórica.
+function datosAsignacionOrden(p: AsignacionServicio | DetalleServicio): PersonaOrdenServicio {
+  return {
+    jerarquia: p.jerarquiaPersonal,
+    plaza: p.plazaPersonal,
+    apellido: p.apellidoPersonal,
+    nombre: p.nombrePersonal,
+    id: p.personal,
+  };
+}
+
 type Turno = 'MANANA' | 'TARDE';
 type TurnoEdicion = Turno | 'ESPECIAL';
 type ModalidadHorario = 'LABORABLE' | 'TURNO' | 'INHABIL';
@@ -2443,13 +2575,9 @@ export class AbmServiciosDtiComponent implements OnInit {
         dia.personalDisponible.includes(p.idPersonal) &&
         !dia.personalConLicencia.includes(p.idPersonal)
       )
-      .sort((a, b) => {
-        const grupoA = dia.integrantesGrupo.includes(a.idPersonal) ? 0 : 1;
-        const grupoB = dia.integrantesGrupo.includes(b.idPersonal) ? 0 : 1;
-        return grupoA - grupoB ||
-          a.apellido.localeCompare(b.apellido, 'es') ||
-          a.nombre.localeCompare(b.nombre, 'es');
-      });
+      .sort((a, b) => compararPersonalServicio(
+        datosPersonalSemanaOrden(a), datosPersonalSemanaOrden(b), dia.integrantesGrupo
+      ));
   }
 
   esIntegranteGrupo(idPersonal: number): boolean {
@@ -2461,7 +2589,11 @@ export class AbmServiciosDtiComponent implements OnInit {
   get personalDeLicencia(): PersonalSemanaServicio[] {
     const dia = this.diaSeleccionado;
     if (!dia || !this.semana) return [];
-    return this.semana.personal.filter(p => dia.personalConLicencia.includes(p.idPersonal));
+    return this.semana.personal
+      .filter(p => dia.personalConLicencia.includes(p.idPersonal))
+      .sort((a, b) => compararPersonalServicio(
+        datosPersonalSemanaOrden(a), datosPersonalSemanaOrden(b)
+      ));
   }
 
   get posiblesReemplazados(): PersonalSemanaServicio[] {
@@ -2476,7 +2608,9 @@ export class AbmServiciosDtiComponent implements OnInit {
       dia.integrantesGrupo.includes(p.idPersonal) &&
       p.idPersonal !== this.personalSeleccionado &&
       !this.conflictoHorario(dia, p.idPersonal, h.horaDesde, h.horaHasta, false, turno)
-    );
+    ).sort((a, b) => compararPersonalServicio(
+      datosPersonalSemanaOrden(a), datosPersonalSemanaOrden(b)
+    ));
   }
 
   mostrarReemplazo(dia: DiaServicioPorHorario): boolean {
@@ -2864,11 +2998,21 @@ export class AbmServiciosDtiComponent implements OnInit {
     this.mostrarAvisosHorario([...revision.avisos, ...avisosReemplazo]);
   }
 
+  // Orden visual: conserva el array original y las referencias de los
+  // objetos (editar/quitar asignaciones continúa funcionando igual).
+  ordenarAsignaciones<T extends AsignacionServicio | DetalleServicio>(
+    asignaciones: readonly T[]
+  ): T[] {
+    return [...asignaciones].sort((a, b) => compararPersonalServicio(
+      datosAsignacionOrden(a), datosAsignacionOrden(b)
+    ));
+  }
+
   asignacionesPorTurno(turno: TurnoEdicion): AsignacionServicio[] {
     const asignaciones = this.diaSeleccionado?.asignaciones || [];
-    return asignaciones.filter(item =>
+    return this.ordenarAsignaciones(asignaciones.filter(item =>
       turno === 'ESPECIAL' ? item.tipoServicio === 'ESPECIAL' : item.turno === turno
-    );
+    ));
   }
 
   cambiarHorario(item: AsignacionServicio): void {
@@ -2962,6 +3106,14 @@ export class AbmServiciosDtiComponent implements OnInit {
     }
   }
 
+  // La selección múltiple abarca varios días, por eso no prioriza el
+  // grupo de un único día. Ordena todo el personal sin mutar la semana.
+  get personalParaAsignacionMultiple(): PersonalSemanaServicio[] {
+    return [...(this.semana?.personal || [])].sort((a, b) =>
+      compararPersonalServicio(datosPersonalSemanaOrden(a), datosPersonalSemanaOrden(b))
+    );
+  }
+
   get diasLaborablesMultiple(): DiaServicioPorHorario[] {
     return this.dias.filter(dia => this.esDiaLaborable(dia) && this.puedeAsignarMultiple(dia));
   }
@@ -2985,7 +3137,7 @@ export class AbmServiciosDtiComponent implements OnInit {
 
   seleccionarTodoPersonal(): void {
     if (!this.puedeEditar) return;
-    this.personalMultiple = this.semana?.personal.map(p => p.idPersonal) || [];
+    this.personalMultiple = this.personalParaAsignacionMultiple.map(p => p.idPersonal);
   }
 
   quitarTodoPersonal(): void {
@@ -3025,7 +3177,8 @@ export class AbmServiciosDtiComponent implements OnInit {
     const diasSeleccionados = this.diasDisponiblesMultiple.filter(
       d => this.diasMultiple.includes(this.fechaISO(d.fecha))
     );
-    const personas = this.semana.personal.filter(p => this.personalMultiple.includes(p.idPersonal));
+    const personas = this.personalParaAsignacionMultiple
+      .filter(p => this.personalMultiple.includes(p.idPersonal));
 
     for (const dia of diasSeleccionados) {
       const horario = this.obtenerHorario(dia, this.turnoMultiple);

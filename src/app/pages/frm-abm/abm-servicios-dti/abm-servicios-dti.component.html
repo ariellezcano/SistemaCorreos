@@ -344,7 +344,7 @@
                 </tr>
               </thead>
               <tbody>
-                <tr *ngFor="let a of dia.asignaciones" [class.table-info]="a.tipoServicio === 'ESPECIAL'">
+                <tr *ngFor="let a of ordenarAsignaciones(dia.asignaciones)" [class.table-info]="a.tipoServicio === 'ESPECIAL'">
                   <td class="ps-3">
                     <strong>{{ a.apellidoPersonal }} {{ a.nombrePersonal }}</strong>
                     <small class="d-block text-muted">{{ a.jerarquiaPersonal }}<span *ngIf="a.plazaPersonal"> · Plaza {{ a.plazaPersonal }}</span></small>
@@ -683,7 +683,7 @@
                   <button type="button" class="btn btn-sm btn-outline-secondary" (click)="quitarTodoPersonal()">Quitar selección</button>
                 </div>
                 <div class="listado-personal-multiple">
-                  <label class="personal-multiple-item" *ngFor="let persona of datos.personal" [class.personal-seleccionado]="personalMultipleSeleccionado(persona.idPersonal)">
+                  <label class="personal-multiple-item" *ngFor="let persona of personalParaAsignacionMultiple" [class.personal-seleccionado]="personalMultipleSeleccionado(persona.idPersonal)">
                     <input type="checkbox" class="form-check-input"
                       [ngModel]="personalMultipleSeleccionado(persona.idPersonal)"
                       (ngModelChange)="seleccionarPersonalMultiple(persona.idPersonal, $event)" />
