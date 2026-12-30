@@ -1,0 +1,148 @@
+<div class="row justify-content-center mb-4">
+  <div class="col-lg-9 col-md-11 col-12">
+    <div class="buscador-personal shadow-sm rounded-3 bg-white p-4">
+      <!-- ==========================================
+           TIPO DE PERSONAL
+      =========================================== -->
+
+      <div class="mb-4">
+        <label class="form-label fw-bold mb-3">
+          <i class="bi bi-people-fill me-2"></i>
+
+          Seleccione el tipo de personal
+        </label>
+
+        <div class="row g-3">
+          <!-- PERSONAL POLICIAL -->
+
+          <div class="col-md-6">
+            <button
+              type="button"
+              class="tipo-personal w-100"
+              [class.seleccionado]="tipoPersonal === 'POLICIAL'"
+              [attr.aria-pressed]="tipoPersonal === 'POLICIAL'"
+              [disabled]="cargando"
+              (click)="seleccionarTipo('POLICIAL')"
+            >
+              <i class="bi bi-shield-fill-check icono-tipo"></i>
+
+              <span class="titulo-tipo"> Personal policial </span>
+
+              <small> Personal perteneciente a la Policía </small>
+
+              <i
+                class="bi indicador-tipo"
+                [ngClass]="
+                  tipoPersonal === 'POLICIAL'
+                    ? 'bi-check-circle-fill'
+                    : 'bi-circle'
+                "
+              ></i>
+            </button>
+          </div>
+
+          <!-- PERSONAL CONTRATADO -->
+
+          <div class="col-md-6">
+            <button
+              type="button"
+              class="tipo-personal w-100"
+              [class.seleccionado]="tipoPersonal === 'CONTRATADO'"
+              [attr.aria-pressed]="tipoPersonal === 'CONTRATADO'"
+              [disabled]="cargando"
+              (click)="seleccionarTipo('CONTRATADO')"
+            >
+              <i class="bi bi-person-badge-fill icono-tipo"></i>
+
+              <span class="titulo-tipo"> Personal contratado </span>
+
+              <small> Personal bajo modalidad de contrato </small>
+
+              <i
+                class="bi indicador-tipo"
+                [ngClass]="
+                  tipoPersonal === 'CONTRATADO'
+                    ? 'bi-check-circle-fill'
+                    : 'bi-circle'
+                "
+              ></i>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <hr />
+
+      <!-- ==========================================
+           FORMULARIO DE BÚSQUEDA
+      =========================================== -->
+
+      <form (ngSubmit)="buscar()" #formBusqueda="ngForm">
+        <div class="mb-2">
+          <label for="dniPersonalDti" class="form-label fw-bold">
+            <i class="bi bi-person-vcard me-2"></i>
+
+            Ingrese nro. DNI del personal
+          </label>
+
+          <div class="input-group input-group-lg">
+            <input
+              id="dniPersonalDti"
+              name="dniPersonalDti"
+              type="text"
+              inputmode="numeric"
+              autocomplete="off"
+              class="form-control border-primary"
+              placeholder="Ej: 12345678"
+              [ngModel]="search"
+              (ngModelChange)="cambiarDni($event)"
+              maxlength="8"
+              minlength="7"
+              pattern="[0-9]{7,8}"
+              [disabled]="cargando"
+              required
+            />
+
+            <button
+              type="submit"
+              class="btn btn-primary px-4"
+              [disabled]="!formBusqueda.valid || cargando"
+            >
+              <ng-container *ngIf="!cargando">
+                <i class="bi bi-search me-2"></i>
+
+                Buscar
+              </ng-container>
+
+              <ng-container *ngIf="cargando">
+                <span
+                  class="spinner-border spinner-border-sm me-2"
+                  role="status"
+                  aria-hidden="true"
+                ></span>
+
+                Buscando...
+              </ng-container>
+            </button>
+          </div>
+        </div>
+
+        <!-- INFORMACIÓN DEL TIPO SELECCIONADO -->
+
+        <div class="mt-3">
+          <small class="text-muted">
+            <i class="bi bi-info-circle me-1"></i>
+
+            <ng-container *ngIf="tipoPersonal === 'POLICIAL'">
+              Se consultará el registro de personal policial.
+            </ng-container>
+
+            <ng-container *ngIf="tipoPersonal === 'CONTRATADO'">
+              Se consultará el registro de personal contratado.
+            </ng-container>
+          </small>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>

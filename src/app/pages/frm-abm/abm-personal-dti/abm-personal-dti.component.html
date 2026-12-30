@@ -1,338 +1,516 @@
 <div class="container my-5">
   <div class="card shadow-lg border-0 rounded-4 overflow-hidden">
-    <!-- CABECERA -->
+    <!-- ==============================================
+         CABECERA
+    =============================================== -->
+
     <div
       class="card-header bg-primary text-white d-flex justify-content-between align-items-center py-3"
     >
       <h4 class="m-0">
         <i class="bi bi-person-badge-fill me-2"></i>
+
         {{ editando ? "Editar Personal DTI" : "Nuevo Personal DTI" }}
       </h4>
+
+      <span
+        *ngIf="personalEncontrado"
+        class="badge bg-light text-primary px-3 py-2"
+      >
+        <i
+          class="bi me-1"
+          [ngClass]="
+            esContratado ? 'bi-person-badge-fill' : 'bi-shield-fill-check'
+          "
+        ></i>
+
+        {{ esContratado ? "CONTRATADO" : "POLICIAL" }}
+      </span>
     </div>
 
-    <!-- =====================================================
-         BUSCADOR DE PERSONAL
-         Solamente se muestra cuando estamos dando de ALTA
-    ====================================================== -->
-    <div class="card-body pb-0" *ngIf="!editando">
+    <!-- ==============================================
+         CARGANDO PERSONAL
+    =============================================== -->
+
+    <div *ngIf="cargando" class="card-body text-center py-5">
+      <div class="spinner-border text-primary" role="status">
+        <span class="visually-hidden"> Cargando... </span>
+      </div>
+
+      <p class="text-muted mt-3 mb-0">Obteniendo datos del personal...</p>
+    </div>
+
+    <!-- ==============================================
+         NUEVO BUSCADOR DE PERSONAL DTI
+         SOLAMENTE DURANTE EL ALTA
+    =============================================== -->
+
+    <div class="card-body pb-0" *ngIf="!editando && !guardando">
       <div class="row">
-        <div class="col-md-12">
-          <app-fil-busqueda-solicitante
+        <div class="col-12">
+          <app-fil-busqueda-personal-dti
             (filter)="doFound($event)"
-          ></app-fil-busqueda-solicitante>
+            (limpiar)="limpiarPersonal()"
+          ></app-fil-busqueda-personal-dti>
         </div>
       </div>
 
       <hr class="mb-0" />
     </div>
 
-    <!-- =====================================================
-         FORMULARIO
-    ====================================================== -->
-    <div class="card-body bg-light">
-      <form (ngSubmit)="guardar()" #formPersonal="ngForm" class="row g-3">
-        <!-- ==============================
-             DATOS PERSONALES
-        =============================== -->
+    <!-- ==============================================
+         MENSAJE ANTES DE REALIZAR LA BÚSQUEDA
+    =============================================== -->
 
-        <div class="col-12">
-          <h6 class="fw-bold text-primary">
-            <i class="bi bi-person-fill me-2"></i>
-            Datos personales
-          </h6>
-        </div>
+    <div
+      *ngIf="!personalEncontrado && !cargando"
+      class="card-body bg-light text-center py-5"
+    >
+      <i
+        class="bi bi-person-lines-fill text-secondary"
+        style="font-size: 3rem"
+      ></i>
 
-        <!-- NOMBRE -->
-        <div class="col-md-6">
-          <label class="form-label fw-semibold"> Nombre </label>
+      <h5 class="text-secondary mt-3">
+        {{
+          editando
+            ? "No se pudieron cargar los datos del personal"
+            : "Busque el personal por DNI"
+        }}
+      </h5>
 
-          <input
-            readonly
-            type="text"
-            class="form-control"
-            [(ngModel)]="item.nombre"
-            name="nombre"
-            required
-          />
-        </div>
+      <p class="text-muted mb-4">
+        {{
+          editando
+            ? "Regrese al listado e intente nuevamente."
+            : "Seleccione el tipo de personal e ingrese su DNI para continuar con el registro."
+        }}
+      </p>
 
-        <!-- APELLIDO -->
-        <div class="col-md-6">
-          <label class="form-label fw-semibold"> Apellido </label>
+      <button type="button" class="btn btn-secondary px-4" (click)="back()">
+        <i class="bi bi-arrow-left me-2"></i>
 
-          <input
-            readonly
-            type="text"
-            class="form-control"
-            [(ngModel)]="item.apellido"
-            name="apellido"
-            required
-          />
-        </div>
+        Volver
+      </button>
+    </div>
 
-        <!-- DNI -->
-        <div class="col-md-4">
-          <label class="form-label fw-semibold"> DNI </label>
+    <!-- ==============================================
+         FORMULARIO PRINCIPAL
+    =============================================== -->
 
-          <input
-            readonly
-            type="number"
-            class="form-control"
-            [(ngModel)]="item.dni"
-            name="dni"
-            required
-          />
-        </div>
+    <div class="card-body bg-light" *ngIf="personalEncontrado && !cargando">
+      <form (ngSubmit)="guardar()" #formPersonal="ngForm">
+        <fieldset [disabled]="guardando" class="row g-3">
+          <!-- ======================================
+               INFORMACIÓN DEL PERSONAL CONTRATADO
+          ======================================= -->
 
-        <!-- JERARQUÍA -->
-        <div class="col-md-4">
-          <label class="form-label fw-semibold"> Jerarquía </label>
+          <div class="col-12" *ngIf="esContratado">
+            <div class="alert alert-info mb-2">
+              <div class="d-flex align-items-center">
+                <i
+                  class="bi bi-info-circle-fill me-3"
+                  style="font-size: 1.5rem"
+                ></i>
 
-          <!-- ALTA: viene del buscador y no se modifica -->
-          <input
-            *ngIf="!editando"
-            readonly
-            type="text"
-            class="form-control"
-            [(ngModel)]="item.jerarquia"
-            name="jerarquia"
-          />
+                <div>
+                  <strong>Personal contratado</strong>
 
-          <!-- EDICIÓN: permite seleccionar otra jerarquía -->
-          <select
-            *ngIf="editando"
-            class="form-select"
-            [(ngModel)]="item.jerarquia"
-            name="jerarquia"
-            required
-          >
-            <option value="" disabled>Seleccione una jerarquía</option>
+                  <div class="small">
+                    Los campos exclusivos del personal policial no son
+                    requeridos para este tipo de personal.
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
 
-            <optgroup label="Oficiales">
-              <option value="OFICIAL SUBAYUDANTE">OFICIAL SUBAYUDANTE</option>
+          <!-- ======================================
+               DATOS PERSONALES
+          ======================================= -->
 
-              <option value="OFICIAL AYUDANTE">OFICIAL AYUDANTE</option>
+          <div class="col-12">
+            <h6 class="fw-bold text-primary">
+              <i class="bi bi-person-fill me-2"></i>
 
-              <option value="OFICIAL AUXILIAR">OFICIAL AUXILIAR</option>
+              Datos personales
+            </h6>
+          </div>
 
-              <option value="OFICIAL PRINCIPAL">OFICIAL PRINCIPAL</option>
+          <!-- NOMBRE -->
 
-              <option value="SUBCOMISARIO">SUBCOMISARIO</option>
+          <div class="col-md-6">
+            <label class="form-label fw-semibold"> Nombre </label>
 
-              <option value="COMISARIO">COMISARIO</option>
+            <input
+              readonly
+              type="text"
+              class="form-control"
+              [(ngModel)]="item.nombre"
+              name="nombre"
+              maxlength="50"
+              required
+            />
+          </div>
 
-              <option value="COMISARIO PRINCIPAL">COMISARIO PRINCIPAL</option>
+          <!-- APELLIDO -->
 
-              <option value="COMISARIO INSPECTOR">COMISARIO INSPECTOR</option>
-            </optgroup>
+          <div class="col-md-6">
+            <label class="form-label fw-semibold"> Apellido </label>
 
-            <optgroup label="Suboficiales y Agentes">
-              <option value="AGENTE">AGENTE</option>
+            <input
+              readonly
+              type="text"
+              class="form-control"
+              [(ngModel)]="item.apellido"
+              name="apellido"
+              maxlength="30"
+              required
+            />
+          </div>
 
-              <option value="CABO">CABO</option>
+          <!-- DNI -->
 
-              <option value="CABO 1°">CABO 1°</option>
+          <div class="col-md-4">
+            <label class="form-label fw-semibold"> DNI </label>
 
-              <option value="SARGENTO">SARGENTO</option>
+            <input
+              readonly
+              type="number"
+              class="form-control"
+              [(ngModel)]="item.dni"
+              name="dni"
+              required
+            />
+          </div>
 
-              <option value="SARGENTO 1°">SARGENTO 1°</option>
+          <!-- ======================================
+               JERARQUÍA
+          ======================================= -->
 
-              <option value="SARGENTO AYUDANTE">SARGENTO AYUDANTE</option>
+          <div class="col-md-4">
+            <label class="form-label fw-semibold"> Jerarquía </label>
 
-              <option value="SUBOFICIAL PRINCIPAL">SUBOFICIAL PRINCIPAL</option>
+            <!-- PERSONAL CONTRATADO -->
 
-              <option value="SUBOFICIAL MAYOR">SUBOFICIAL MAYOR</option>
-            </optgroup>
-          </select>
-        </div>
+            <input
+              *ngIf="esContratado"
+              readonly
+              type="text"
+              class="form-control"
+              value="CONTRATADO"
+            />
 
-        <!-- NRO CREDENCIAL -->
-        <div class="col-md-4">
-          <label class="form-label fw-semibold"> Nro. Credencial </label>
+            <!-- ALTA PERSONAL POLICIAL -->
 
-          <input
-            type="text"
-            class="form-control"
-            [(ngModel)]="item.nroCred"
-            name="nroCred"
-          />
-        </div>
+            <input
+              *ngIf="!esContratado && !editando"
+              readonly
+              type="text"
+              class="form-control"
+              [(ngModel)]="item.jerarquia"
+              name="jerarquia"
+              required
+            />
 
-        <!-- FECHA NACIMIENTO -->
-        <div class="col-md-4">
-          <label class="form-label fw-semibold"> Fecha nacimiento </label>
+            <!-- EDICIÓN PERSONAL POLICIAL -->
 
-          <input
-            type="date"
-            class="form-control"
-            [(ngModel)]="item.fechaNacimiento"
-            name="fechaNacimiento"
-          />
-        </div>
+            <select
+              *ngIf="!esContratado && editando"
+              class="form-select"
+              [(ngModel)]="item.jerarquia"
+              name="jerarquia"
+              required
+            >
+              <option value="" disabled>Seleccione una jerarquía</option>
 
-        <!-- PLAZA -->
-        <div class="col-md-4">
-          <label class="form-label fw-semibold"> Plaza </label>
+              <optgroup label="Oficiales">
+                <option value="OFICIAL SUBAYUDANTE">OFICIAL SUBAYUDANTE</option>
 
-          <input
-            type="text"
-            class="form-control"
-            [(ngModel)]="item.plaza"
-            name="plaza"
-            readonly
-          />
-        </div>
+                <option value="OFICIAL AYUDANTE">OFICIAL AYUDANTE</option>
 
-        <!-- LEGAJO -->
-        <div class="col-md-4">
-          <label class="form-label fw-semibold"> Legajo </label>
+                <option value="OFICIAL AUXILIAR">OFICIAL AUXILIAR</option>
 
-          <input
-            type="text"
-            class="form-control"
-            [(ngModel)]="item.legajo"
-            name="legajo"
-          />
-        </div>
+                <option value="OFICIAL PRINCIPAL">OFICIAL PRINCIPAL</option>
 
-        <!-- FECHA ALTA UNIDAD -->
-        <div class="col-md-6">
-          <label class="form-label fw-semibold"> Fecha alta en unidad </label>
+                <option value="SUBCOMISARIO">SUBCOMISARIO</option>
 
-          <input
-            type="date"
-            class="form-control"
-            [(ngModel)]="item.fechaAltaUnidad"
-            name="fechaAltaUnidad"
-          />
-        </div>
+                <option value="COMISARIO">COMISARIO</option>
 
-        <!-- FECHA INGRESO POLICÍA -->
-        <div class="col-md-6">
-          <label class="form-label fw-semibold"> Fecha ingreso Policía </label>
+                <option value="COMISARIO PRINCIPAL">COMISARIO PRINCIPAL</option>
 
-          <input
-            type="date"
-            class="form-control"
-            [(ngModel)]="item.fechaIngresoPol"
-            name="fechaIngresoPol"
-          />
-        </div>
+                <option value="COMISARIO INSPECTOR">COMISARIO INSPECTOR</option>
+              </optgroup>
 
-        <!-- ==============================
-             ARMAMENTO
-        =============================== -->
+              <optgroup label="Suboficiales y Agentes">
+                <option value="AGENTE">AGENTE</option>
 
-        <div class="col-12 mt-4">
-          <hr />
+                <option value="CABO">CABO</option>
 
-          <h6 class="fw-bold text-primary">
-            <i class="bi bi-shield-fill me-2"></i>
-            Armamento
-          </h6>
-        </div>
+                <option value="CABO 1°">CABO 1°</option>
 
-        <!-- ARMAMENTO -->
-        <div class="col-md-4">
-          <label class="form-label fw-semibold"> Armamento </label>
+                <option value="SARGENTO">SARGENTO</option>
 
-          <input
-            type="text"
-            class="form-control"
-            [(ngModel)]="item.armamento"
-            name="armamento"
-          />
-        </div>
+                <option value="SARGENTO 1°">SARGENTO 1°</option>
 
-        <!-- CALIBRE -->
-        <div class="col-md-4">
-          <label class="form-label fw-semibold"> Calibre </label>
+                <option value="SARGENTO AYUDANTE">SARGENTO AYUDANTE</option>
 
-          <input
-            type="text"
-            class="form-control"
-            [(ngModel)]="item.calibre"
-            name="calibre"
-          />
-        </div>
+                <option value="SUBOFICIAL PRINCIPAL">
+                  SUBOFICIAL PRINCIPAL
+                </option>
 
-        <!-- NRO SERIE -->
-        <div class="col-md-4">
-          <label class="form-label fw-semibold"> Nro. Serie </label>
+                <option value="SUBOFICIAL MAYOR">SUBOFICIAL MAYOR</option>
+              </optgroup>
+            </select>
+          </div>
 
-          <input
-            type="text"
-            class="form-control"
-            [(ngModel)]="item.nroSerie"
-            name="nroSerie"
-          />
-        </div>
+          <!-- NRO CREDENCIAL: SOLAMENTE POLICIAL -->
 
-        <!-- ==============================
-             DATOS ADICIONALES
-        =============================== -->
+          <div class="col-md-4" *ngIf="!esContratado">
+            <label class="form-label fw-semibold"> Nro. Credencial </label>
 
-        <div class="col-12 mt-4">
-          <hr />
+            <input
+              type="text"
+              class="form-control"
+              [(ngModel)]="item.nroCred"
+              name="nroCred"
+              maxlength="10"
+            />
+          </div>
 
-          <h6 class="fw-bold text-primary">
-            <i class="bi bi-info-circle-fill me-2"></i>
-            Datos adicionales
-          </h6>
-        </div>
+          <!-- FECHA NACIMIENTO -->
 
-        <!-- INSTRUMENTO LEGAL -->
-        <div class="col-md-6">
-          <label class="form-label fw-semibold"> Instrumento Legal </label>
+          <div class="col-md-4">
+            <label class="form-label fw-semibold"> Fecha nacimiento </label>
 
-          <input
-            type="text"
-            class="form-control"
-            [(ngModel)]="item.instrumentoLegal"
-            name="instrumentoLegal"
-          />
-        </div>
+            <input
+              type="date"
+              class="form-control"
+              [(ngModel)]="item.fechaNacimiento"
+              name="fechaNacimiento"
+            />
+          </div>
 
-        <!-- TELÉFONO -->
-        <div class="col-md-6">
-          <label class="form-label fw-semibold"> Teléfono Celular </label>
+          <!-- PLAZA: SOLAMENTE POLICIAL -->
 
-          <input
-            type="text"
-            class="form-control"
-            [(ngModel)]="item.telefonoCel"
-            name="telefonoCel"
-          />
-        </div>
+          <div class="col-md-4" *ngIf="!esContratado">
+            <label class="form-label fw-semibold"> Plaza </label>
 
-        <!-- DOMICILIO -->
-        <div class="col-md-12">
-          <label class="form-label fw-semibold"> Domicilio </label>
+            <input
+              type="text"
+              class="form-control"
+              [(ngModel)]="item.plaza"
+              name="plaza"
+              maxlength="10"
+              readonly
+              required
+            />
+          </div>
 
-          <input
-            type="text"
-            class="form-control"
-            [(ngModel)]="item.domicilio"
-            name="domicilio"
-          />
-        </div>
+          <!-- LEGAJO -->
 
-        <!-- ==============================
+          <div class="col-md-4">
+            <label class="form-label fw-semibold"> Legajo </label>
+
+            <input
+              type="text"
+              class="form-control"
+              [(ngModel)]="item.legajo"
+              name="legajo"
+              maxlength="10"
+            />
+          </div>
+
+          <!-- FECHA ALTA UNIDAD -->
+
+          <div [ngClass]="esContratado ? 'col-md-8' : 'col-md-6'">
+            <label class="form-label fw-semibold"> Fecha alta en unidad </label>
+
+            <input
+              type="date"
+              class="form-control"
+              [(ngModel)]="item.fechaAltaUnidad"
+              name="fechaAltaUnidad"
+            />
+          </div>
+
+          <!-- FECHA INGRESO POLICÍA -->
+
+          <div class="col-md-6" *ngIf="!esContratado">
+            <label class="form-label fw-semibold">
+              Fecha ingreso Policía
+            </label>
+
+            <input
+              type="date"
+              class="form-control"
+              [(ngModel)]="item.fechaIngresoPol"
+              name="fechaIngresoPol"
+            />
+          </div>
+
+          <!-- ======================================
+               ARMAMENTO
+               SOLAMENTE PERSONAL POLICIAL
+          ======================================= -->
+
+          <ng-container *ngIf="!esContratado">
+            <div class="col-12 mt-4">
+              <hr />
+
+              <h6 class="fw-bold text-primary">
+                <i class="bi bi-shield-fill me-2"></i>
+
+                Armamento
+              </h6>
+            </div>
+
+            <!-- ARMAMENTO -->
+
+            <div class="col-md-4">
+              <label class="form-label fw-semibold"> Armamento </label>
+
+              <input
+                type="text"
+                class="form-control"
+                [(ngModel)]="item.armamento"
+                name="armamento"
+                maxlength="20"
+              />
+            </div>
+
+            <!-- CALIBRE -->
+
+            <div class="col-md-4">
+              <label class="form-label fw-semibold"> Calibre </label>
+
+              <input
+                type="text"
+                class="form-control"
+                [(ngModel)]="item.calibre"
+                name="calibre"
+                maxlength="4"
+              />
+            </div>
+
+            <!-- NRO SERIE -->
+
+            <div class="col-md-4">
+              <label class="form-label fw-semibold"> Nro. Serie </label>
+
+              <input
+                type="text"
+                class="form-control"
+                [(ngModel)]="item.nroSerie"
+                name="nroSerie"
+                maxlength="10"
+              />
+            </div>
+          </ng-container>
+
+          <!-- ======================================
+               DATOS ADICIONALES
+          ======================================= -->
+
+          <div class="col-12 mt-4">
+            <hr />
+
+            <h6 class="fw-bold text-primary">
+              <i class="bi bi-info-circle-fill me-2"></i>
+
+              Datos adicionales
+            </h6>
+          </div>
+
+          <!-- INSTRUMENTO LEGAL -->
+
+          <div class="col-md-6">
+            <label class="form-label fw-semibold"> Instrumento Legal </label>
+
+            <input
+              type="text"
+              class="form-control"
+              [(ngModel)]="item.instrumentoLegal"
+              name="instrumentoLegal"
+              maxlength="25"
+            />
+          </div>
+
+          <!-- TELÉFONO -->
+
+          <div class="col-md-6">
+            <label class="form-label fw-semibold"> Teléfono Celular </label>
+
+            <input
+              type="text"
+              inputmode="tel"
+              class="form-control"
+              [(ngModel)]="item.telefonoCel"
+              name="telefonoCel"
+              maxlength="10"
+            />
+          </div>
+
+          <!-- DOMICILIO -->
+
+          <div class="col-md-12">
+            <label class="form-label fw-semibold"> Domicilio </label>
+
+            <input
+              type="text"
+              class="form-control"
+              [(ngModel)]="item.domicilio"
+              name="domicilio"
+              maxlength="50"
+            />
+
+            <small class="text-muted" *ngIf="esContratado && !editando">
+              <i class="bi bi-info-circle me-1"></i>
+
+              El domicilio se recupera desde el registro de contratados y puede
+              modificarse.
+            </small>
+          </div>
+        </fieldset>
+
+        <!-- ======================================
              BOTONES
-        =============================== -->
+        ======================================= -->
 
-        <div class="col-12 text-end mt-4">
+        <div class="text-end mt-4">
           <button
             type="submit"
             class="btn btn-success me-2 px-4"
-            [disabled]="!formPersonal.valid"
+            [disabled]="
+              !formPersonal.valid ||
+              !personalEncontrado ||
+              guardando ||
+              cargando
+            "
           >
-            <i class="bi bi-save me-2"></i>
+            <ng-container *ngIf="!guardando">
+              <i class="bi bi-save me-2"></i>
 
-            {{ editando ? "Actualizar" : "Guardar" }}
+              {{ editando ? "Actualizar" : "Guardar" }}
+            </ng-container>
+
+            <ng-container *ngIf="guardando">
+              <span
+                class="spinner-border spinner-border-sm me-2"
+                role="status"
+                aria-hidden="true"
+              ></span>
+
+              {{ editando ? "Actualizando..." : "Guardando..." }}
+            </ng-container>
           </button>
 
-          <button type="button" class="btn btn-secondary px-4" (click)="back()">
+          <button
+            type="button"
+            class="btn btn-secondary px-4"
+            [disabled]="guardando"
+            (click)="back()"
+          >
             <i class="bi bi-x-circle me-2"></i>
 
             Cancelar

@@ -1,3 +1,4 @@
+import { FilBusquedaPersonalDtiComponent } from './componentes/fil-busqueda-personal-dti/fil-busqueda-personal-dti.component';
 import { PagesComponent } from './pages.component';
 import { PagesRoutingModule } from './pages.routing.module';
 import { NgModule } from '@angular/core';
@@ -161,6 +162,7 @@ import { PlanillaAnualLicenciasComponent } from './frm-abm/reportes/planilla-anu
     PanelSeleccionReportesComponent,
     AbmGeneracionReciboComponent,
     FilPersonalDtiComponent,
+    FilBusquedaPersonalDtiComponent,
     AbmPersonalDtiComponent,
     LstPersonalDtiComponent,
     BusquedaPersonaDtiComponent,

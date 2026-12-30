@@ -30,7 +30,7 @@ export class FilBusquedaSolicitanteComponent implements OnInit {
   
     constructor(
       private wsdl: RegistroUsuarioService,
-      private wsdlUsuario: UsuarioService
+      //private wsdlUsuario: UsuarioService
     ) {
       this.procesando = false;
       this.cargando = false;
@@ -69,59 +69,5 @@ export class FilBusquedaSolicitanteComponent implements OnInit {
         this.cargando = false;
       }
     }
-    // async verificarUsuario() {
-    //     try {
-    //       //console.log("persona", this.id);
-    //       this.cargando = true;
-    //     this.procesando = true;
-    //     if (this.search != undefined || this.search != '') {
-    //       this.crit = this.search;
-    //     }
-    //     let data = await this.wsdl.BusquedaPorDni(this.crit).then();
-    //     this.result = JSON.parse(JSON.stringify(data));
-    //       if (result1.code === '200') {
-    //         this.item = result1.dato;
-    //         //console.log('this.item', this.item);
-    //         if (this.item.baja) {
-    //           Swal.fire({
-    //             title: 'El usuario se encuentra dado de baja',
-    //             text: 'DESEA HABILITARLO!',
-    //             icon: 'warning',
-    //             showCancelButton: true,
-    //             confirmButtonColor: '#3085d6',
-    //             cancelButtonColor: '#d33',
-    //             confirmButtonText: 'Si!',
-    //             cancelButtonText: 'Cancelar',
-    //           }).then((result) => {
-    //             if (result.isConfirmed) {
-    //               this.editBaja();
-    //             }
-    //           });
-    //         } else {
-    //           this.search = '';
-    //           Swal.fire({
-    //             title: 'El usuario ya se encuentra habilitado!',
-    //             showClass: {
-    //               popup: 'animate__animated animate__fadeInDown',
-    //             },
-    //             hideClass: {
-    //               popup: 'animate__animated animate__fadeOutUp',
-    //             },
-    //           });
-    //         }
-    //       }
-    //     } catch (error: any) {
-    //       // Acá se atrapan los 404 o cualquier otro error HTTP
-    //       if (error.status === 404) {
-    //        // const result1 = error.error; // tu objeto JSON del backend
-    //         //alert('AQUI ESTOY'); //ahora sí se va a mostrar
-    //         this.filter.emit(this.result.data);
-    //         this.cargando = false;
-    //         this.procesando = false;
-    //       } else {
-    //         console.error('Error inesperado:', error);
-    //       }
-    //     }
-    //   }
 
 }

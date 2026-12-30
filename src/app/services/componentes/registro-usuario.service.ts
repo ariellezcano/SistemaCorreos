@@ -4,18 +4,17 @@ import { Utils } from 'src/app/utils/utils';
 import { environment } from 'src/environments/environment';
 
 @Injectable({
-  providedIn: 'root'
+  providedIn: 'root',
 })
 export class RegistroUsuarioService {
-
- other_header: any;
+  other_header: any;
   api;
   busquedaPersona: any;
 
   constructor(private http: HttpClient) {
     this.api = environment.URLRegBus + 'usuario/';
     this.busquedaPersona = environment.URLPersona;
-    
+
     //this.api = "http://10.125.31.241:3000/unidad/";
   }
   /* particularidad de la entidad */
@@ -53,7 +52,7 @@ export class RegistroUsuarioService {
       });
   }
 
-   BusquedaPorDni(dni: any) {
+  BusquedaPorDni(dni: any) {
     this.other_header = Utils.getHeader();
     //URLPersona: 'http://10.125.31.23/api_sistemas/policia/getDni_policia/' + dni,
     return this.http
@@ -70,10 +69,32 @@ export class RegistroUsuarioService {
       });
   }
 
+  BusquedaPorDniContratado(dni: any) {
+    this.other_header = Utils.getHeader();
+
+    const url =
+      'https://policiadigital.chaco.gob.ar:9090/api_sistemas/contratado/getDniContratado/';
+
+    return this.http
+      .get(url + encodeURIComponent(String(dni).trim()), {
+        headers: this.other_header,
+      })
+      .toPromise()
+      .catch((err: any) => {
+        return {
+          code: 500,
+          data: err.message,
+          msg: 'Error en el servicio de contratados',
+        };
+      });
+  }
+
   doLoginId(cifrado: any) {
     this.other_header = Utils.getHeader();
     return this.http
-      .post(this.api + 'find/idLogin/' + cifrado, { headers: this.other_header })
+      .post(this.api + 'find/idLogin/' + cifrado, {
+        headers: this.other_header,
+      })
       .toPromise()
       .catch((err: any) => {
         return {
