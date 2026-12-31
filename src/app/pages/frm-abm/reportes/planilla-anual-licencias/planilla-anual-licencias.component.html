@@ -1,146 +1,501 @@
 <div class="container-fluid px-3 px-lg-4 py-4">
-  <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3">
+  <!-- ENCABEZADO -->
+  <div
+    class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3"
+  >
     <div>
-      <h2 class="fw-bold text-primary mb-1"><i class="bi bi-calendar3 me-2"></i>Planilla anual de licencias</h2>
-      <p class="text-muted mb-0">Licencias anuales, de invierno y rotación de turnos del personal.</p>
+      <h2 class="fw-bold text-primary mb-1">
+        <i class="bi bi-calendar3 me-2"></i>
+        Planilla anual de licencias
+      </h2>
+
+      <p class="text-muted mb-0">
+        Licencias anuales, de invierno y rotación de turnos del personal.
+      </p>
     </div>
-    <button type="button" class="btn btn-outline-secondary" (click)="volver()">
-      <i class="bi bi-arrow-left me-2"></i>Volver a reportes
+
+    <button
+      type="button"
+      class="btn btn-outline-secondary"
+      (click)="volver()"
+    >
+      <i class="bi bi-arrow-left me-2"></i>
+      Volver a reportes
     </button>
   </div>
-  <div *ngIf="!puedeConsultar" class="alert alert-warning">No posee permisos para consultar este reporte.</div>
+
+  <!-- PERMISOS -->
+  <div *ngIf="!puedeConsultar" class="alert alert-warning">
+    No posee permisos para consultar este reporte.
+  </div>
+
   <ng-container *ngIf="puedeConsultar">
+    <!-- FILTROS -->
     <div class="card shadow-sm border-0 mb-3">
       <div class="card-body py-3">
-        <form class="row g-2 align-items-end" (ngSubmit)="consultar()">
+        <form
+          class="row g-2 align-items-end"
+          (ngSubmit)="consultar()"
+        >
+          <!-- AÑO -->
           <div class="col-6 col-sm-3 col-lg-2">
-            <label class="form-label fw-semibold" for="anioPlanilla">Año calendario</label>
-            <input id="anioPlanilla" name="anio" type="number" min="1900" max="9998" step="1"
-              class="form-control" [ngModel]="anio" (ngModelChange)="cambiarAnio($event)"
-              [disabled]="cargando" required />
+            <label
+              class="form-label fw-semibold"
+              for="anioPlanilla"
+            >
+              Año calendario
+            </label>
+
+            <input
+              id="anioPlanilla"
+              name="anio"
+              type="number"
+              min="1900"
+              max="9998"
+              step="1"
+              class="form-control"
+              [ngModel]="anio"
+              (ngModelChange)="cambiarAnio($event)"
+              [disabled]="cargando"
+              required
+            />
           </div>
+
+          <!-- CONSULTAR -->
           <div class="col-6 col-sm-auto">
-            <button type="submit" class="btn btn-primary" [disabled]="cargando">
-              <span *ngIf="cargando" class="spinner-border spinner-border-sm me-1"></span>
-              <i *ngIf="!cargando" class="bi bi-search me-1"></i>Consultar
+            <button
+              type="submit"
+              class="btn btn-primary"
+              [disabled]="cargando"
+            >
+              <span
+                *ngIf="cargando"
+                class="spinner-border spinner-border-sm me-1"
+              ></span>
+
+              <i
+                *ngIf="!cargando"
+                class="bi bi-search me-1"
+              ></i>
+
+              Consultar
             </button>
           </div>
-          <div class="col-12 col-sm-4 col-lg-3" *ngIf="resultado">
-            <label class="form-label fw-semibold" for="mesPlanilla">Ir al mes</label>
-            <select id="mesPlanilla" name="mes" class="form-select"
-              [ngModel]="mesSeleccionado" (ngModelChange)="irMes($event)">
+
+          <!-- IR A LA FECHA ACTUAL -->
+          <div class="col-6 col-sm-auto">
+            <button
+              type="button"
+              class="btn btn-outline-primary"
+              [disabled]="cargando"
+              (click)="irHoy()"
+            >
+              <i class="bi bi-calendar-event me-1"></i>
+              Hoy
+            </button>
+          </div>
+
+          <!-- SELECCIONAR MES -->
+          <div
+            class="col-12 col-sm-4 col-lg-3"
+            *ngIf="resultado"
+          >
+            <label
+              class="form-label fw-semibold"
+              for="mesPlanilla"
+            >
+              Ir al mes
+            </label>
+
+            <select
+              id="mesPlanilla"
+              name="mes"
+              class="form-select"
+              [ngModel]="mesSeleccionado"
+              (ngModelChange)="irMes($event)"
+            >
               <option [ngValue]="0">Inicio del año</option>
-              <option *ngFor="let mes of meses" [ngValue]="mes.numero">{{ mes.nombre }}</option>
+
+              <option
+                *ngFor="let mes of meses"
+                [ngValue]="mes.numero"
+              >
+                {{ mes.nombre }}
+              </option>
             </select>
           </div>
         </form>
       </div>
     </div>
 
-    <div *ngIf="errorConsulta" class="alert alert-danger" role="alert">{{ errorConsulta }}</div>
+    <!-- MENSAJE DE ERROR -->
+    <div
+      *ngIf="errorConsulta"
+      class="alert alert-danger"
+      role="alert"
+    >
+      {{ errorConsulta }}
+    </div>
+
     <ng-container *ngIf="resultado as datos">
-      <div *ngIf="datos.advertencias.length || advertenciasPersonales.length" class="alert alert-warning py-2 mb-2">
+      <!-- ADVERTENCIAS -->
+      <div
+        *ngIf="datos.advertencias.length || advertenciasPersonales.length"
+        class="alert alert-warning py-2 mb-2"
+      >
         <details>
-          <summary class="fw-semibold">Revisar datos de la planilla ({{ datos.advertencias.length + advertenciasPersonales.length }})</summary>
+          <summary class="fw-semibold">
+            Revisar datos de la planilla
+            ({{ datos.advertencias.length + advertenciasPersonales.length }})
+          </summary>
+
           <ul class="mb-0 mt-2">
-            <li *ngFor="let aviso of datos.advertencias">{{ aviso }}</li>
-            <li *ngFor="let aviso of advertenciasPersonales"><strong>{{ aviso.nombre }}:</strong> {{ aviso.texto }}</li>
+            <li *ngFor="let aviso of datos.advertencias">
+              {{ aviso }}
+            </li>
+
+            <li *ngFor="let aviso of advertenciasPersonales">
+              <strong>{{ aviso.nombre }}:</strong>
+              {{ aviso.texto }}
+            </li>
           </ul>
         </details>
       </div>
 
+      <!-- REFERENCIAS -->
       <div class="d-flex flex-wrap gap-2 align-items-center mb-2 leyenda">
-        <span class="muestra licencia-anual">1</span> Anual
-        <span class="muestra licencia-invierno">I1</span> Invierno
-        <span class="muestra licencia-viaje">V</span> Viaje
+        <span class="muestra licencia-anual">1</span>
+        Anual
+
+        <span class="muestra licencia-invierno">I1</span>
+        Invierno
+
+        <span class="muestra licencia-viaje">V</span>
+        Viaje
+
         <span class="muestra grupo-1">G1</span>
         <span class="muestra grupo-2">G2</span>
         <span class="muestra grupo-3">G3</span>
-        <span class="muestra licencia-revisar">?</span> Revisar
-        <span class="muestra licencia-solapada">!</span> Superposición
-        <span class="muestra rotacion-anulada">X</span> Rotación anulada
+
+        <span class="muestra licencia-revisar">?</span>
+        Revisar
+
+        <span class="muestra licencia-solapada">!</span>
+        Superposición
+
+        <span class="muestra rotacion-anulada">X</span>
+        Rotación anulada
       </div>
-      <div class="planilla-scroll" #contenedorPlanilla tabindex="0" aria-label="Calendario anual. Desplazamiento horizontal.">
-        <table class="planilla" [attr.aria-label]="'Planilla anual de licencias ' + datos.anio">
+
+      <!-- PLANILLA ANUAL -->
+      <div
+        class="planilla-scroll"
+        #contenedorPlanilla
+        tabindex="0"
+        aria-label="Calendario anual. Desplazamiento horizontal."
+      >
+        <table
+          class="planilla"
+          [attr.aria-label]="'Planilla anual de licencias ' + datos.anio"
+        >
+          <!-- COLUMNAS -->
           <colgroup>
             <col class="col-personal" />
             <col class="col-anio" />
             <col class="col-dias" />
             <col class="col-prox" />
-            <col *ngFor="let d of dias; trackBy: trackDia" class="col-dia" />
+
+            <col
+              *ngFor="let d of dias; trackBy: trackDia"
+              class="col-dia"
+            />
           </colgroup>
+
+          <!-- ENCABEZADOS -->
           <thead>
+            <!-- GRUPOS DE TURNO -->
             <tr class="fila-turno">
               <th colspan="3" class="fija-bloque blanca"></th>
-              <th class="fija-prox negro">TURNO</th>
-              <th *ngFor="let b of bloquesTurnos" class="bloque-turno"
-                [attr.colspan]="b.cantidad" [ngClass]="claseDia(b.dia)" [title]="tituloDia(b.dia)"
-                [attr.data-mes-inicio]="b.dia.dia === 1 ? b.dia.mes : null">{{ b.dia.turno }}</th>
+
+              <th class="fija-prox negro">
+                TURNO
+              </th>
+
+              <th
+                *ngFor="let b of bloquesTurnos"
+                class="bloque-turno"
+                [attr.colspan]="b.cantidad"
+                [ngClass]="claseDia(b.dia)"
+                [title]="tituloDia(b.dia)"
+                [attr.data-mes-inicio]="b.dia.dia === 1 ? b.dia.mes : null"
+              >
+                {{ b.dia.turno }}
+              </th>
             </tr>
+
+            <!-- DÍAS DE LA SEMANA -->
             <tr class="fila-semana">
               <th colspan="4" class="fija-bloque blanca"></th>
-              <th *ngFor="let d of dias; trackBy: trackDia" class="dia cabecera-dia"
-                [ngClass]="[claseDia(d), 'mes-' + ((d.mes - 1) % 3 + 1)]" [title]="tituloDia(d)">{{ d.semana }}</th>
+
+              <th
+                *ngFor="let d of dias; trackBy: trackDia"
+                class="dia cabecera-dia"
+                [ngClass]="[
+                  claseDia(d),
+                  'mes-' + ((d.mes - 1) % 3 + 1)
+                ]"
+                [title]="tituloDia(d)"
+              >
+                {{ d.semana }}
+              </th>
             </tr>
+
+            <!-- NÚMERO DE DÍA Y FECHA ACTUAL -->
             <tr class="fila-numero">
-              <th scope="col" class="fija-personal negro">PERSONAL POLICIAL</th>
-              <th scope="col" class="fija-anio negro">AÑO</th>
-              <th scope="col" class="fija-dias negro">DIAS</th>
-              <th scope="col" class="fija-prox negro">PROX</th>
-              <th *ngFor="let d of dias; trackBy: trackDia" scope="col" class="dia cabecera-dia"
-                [ngClass]="[claseDia(d), 'mes-' + ((d.mes - 1) % 3 + 1)]" [title]="tituloDia(d)">{{ d.dia }}</th>
+              <th scope="col" class="fija-personal negro">
+                PERSONAL POLICIAL
+              </th>
+
+              <th scope="col" class="fija-anio negro">
+                AÑO
+              </th>
+
+              <th scope="col" class="fija-dias negro">
+                DIAS
+              </th>
+
+              <th scope="col" class="fija-prox negro">
+                PROX
+              </th>
+
+              <th
+                *ngFor="let d of dias; trackBy: trackDia"
+                scope="col"
+                class="dia cabecera-dia"
+                [ngClass]="[
+                  claseDia(d),
+                  'mes-' + ((d.mes - 1) % 3 + 1)
+                ]"
+                [attr.data-fecha]="d.fecha"
+                [attr.aria-current]="d.fecha === fechaHoy ? 'date' : null"
+                [style.outline]="
+                  d.fecha === fechaHoy ? '2px solid #0d6efd' : null
+                "
+                [style.outline-offset]="
+                  d.fecha === fechaHoy ? '-2px' : null
+                "
+                [class.fw-bold]="d.fecha === fechaHoy"
+                [title]="tituloDia(d)"
+              >
+                {{ d.dia }}
+              </th>
             </tr>
           </thead>
+
+          <!-- PERSONAL -->
           <tbody *ngFor="let seccion of secciones; first as primera">
+            <!-- SECCIONES DEL PERSONAL -->
             <tr *ngIf="!primera" class="fila-seccion">
-              <th class="fija-personal negro">{{ seccion.titulo }}</th>
-              <td class="fija-anio blanca"></td><td class="fija-dias blanca"></td><td class="fija-prox blanca"></td>
-              <td *ngFor="let d of dias; trackBy: trackDia" class="dia" [ngClass]="claseDia(d)"></td>
+              <th class="fija-personal negro">
+                {{ seccion.titulo }}
+              </th>
+
+              <td class="fija-anio blanca"></td>
+              <td class="fija-dias blanca"></td>
+              <td class="fija-prox blanca"></td>
+
+              <td
+                *ngFor="let d of dias; trackBy: trackDia"
+                class="dia"
+                [ngClass]="claseDia(d)"
+              ></td>
             </tr>
-            <tr *ngFor="let p of seccion.filas; index as i; trackBy: trackPersona" class="fila-persona">
-              <th scope="row" class="fija-personal nombre" [ngClass]="'nombre-' + (i % 6)" [title]="nombre(p)">{{ nombre(p) }}</th>
-              <td class="fija-anio blanca" [title]="saldoDetalle(p)">{{ p.anio ?? '' }}</td>
-              <td class="fija-dias blanca" [title]="saldoDetalle(p)">{{ p.dias !== null && p.dias !== undefined ? p.dias + ' D.H.' : '' }}</td>
-              <td class="fija-prox blanca" [title]="saldoDetalle(p)">{{ p.prox ?? '' }}</td>
-              <td *ngFor="let d of dias; trackBy: trackDia" class="dia" [ngClass]="claseCelda(p,d)" [title]="tituloCelda(p,d)">
-                <button *ngIf="p.celdas[d.fecha] as c" type="button" class="boton-celda"
-                  (click)="abrirDetalle(p,d)" [attr.aria-label]="tituloCelda(p,d)">{{ c.texto }}</button>
+
+            <!-- FILAS DEL PERSONAL -->
+            <tr
+              *ngFor="
+                let p of seccion.filas;
+                index as i;
+                trackBy: trackPersona
+              "
+              class="fila-persona"
+            >
+              <!-- JERARQUÍA, PLAZA, APELLIDO Y NOMBRE -->
+              <th
+                scope="row"
+                class="fija-personal nombre"
+                [ngClass]="'nombre-' + (i % 6)"
+                [title]="nombre(p)"
+              >
+                {{ nombre(p) }}
+              </th>
+
+              <!-- AÑO DE LICENCIA -->
+              <td
+                class="fija-anio blanca"
+                [title]="saldoDetalle(p)"
+              >
+                {{ p.anio ?? '' }}
+              </td>
+
+              <!-- DÍAS DISPONIBLES -->
+              <td
+                class="fija-dias blanca"
+                [title]="saldoDetalle(p)"
+              >
+                {{
+                  p.dias !== null && p.dias !== undefined
+                    ? p.dias + ' D.H.'
+                    : ''
+                }}
+              </td>
+
+              <!-- PRÓXIMO AÑO -->
+              <td
+                class="fija-prox blanca"
+                [title]="saldoDetalle(p)"
+              >
+                {{ p.prox ?? '' }}
+              </td>
+
+              <!-- CALENDARIO DE LICENCIAS -->
+              <td
+                *ngFor="let d of dias; trackBy: trackDia"
+                class="dia"
+                [ngClass]="claseCelda(p, d)"
+                [title]="tituloCelda(p, d)"
+              >
+                <button
+                  *ngIf="p.celdas[d.fecha] as c"
+                  type="button"
+                  class="boton-celda"
+                  (click)="abrirDetalle(p, d)"
+                  [attr.aria-label]="tituloCelda(p, d)"
+                >
+                  {{ c.texto }}
+                </button>
               </td>
             </tr>
+
+            <!-- SIN PERSONAL -->
             <tr *ngIf="!seccion.filas.length">
-              <td colspan="4" class="fija-bloque blanca sin-personal">Sin personal registrado en esta sección</td>
-              <td *ngFor="let d of dias; trackBy: trackDia" class="dia" [ngClass]="claseDia(d)"></td>
+              <td
+                colspan="4"
+                class="fija-bloque blanca sin-personal"
+              >
+                Sin personal registrado en esta sección
+              </td>
+
+              <td
+                *ngFor="let d of dias; trackBy: trackDia"
+                class="dia"
+                [ngClass]="claseDia(d)"
+              ></td>
             </tr>
           </tbody>
+
+          <!-- PIE DE PLANILLA -->
           <tfoot>
+            <!-- MESES -->
             <tr>
               <th colspan="4" class="fija-bloque blanca"></th>
-              <th *ngFor="let m of meses" [attr.colspan]="m.dias.length" [ngClass]="'mes-' + ((m.numero - 1) % 3 + 1)" class="mes-pie">{{ m.nombre }}</th>
+
+              <th
+                *ngFor="let m of meses"
+                [attr.colspan]="m.dias.length"
+                [ngClass]="'mes-' + ((m.numero - 1) % 3 + 1)"
+                class="mes-pie"
+              >
+                {{ m.nombre }}
+              </th>
             </tr>
+
             <tr class="fila-pie">
+              <!-- INTEGRANTES DE LOS GRUPOS DE TURNO -->
               <td class="fija-personal pie-izq">
-                <strong class="titulo-grupos">GRUPOS DE TURNO</strong>
-                <div *ngFor="let g of datos.grupos" class="grupo-pie" [ngClass]="claseGrupo(g.orden)">
-                  GRUPO {{ g.orden }} - {{ g.integrantes.join(' - ') || 'SIN INTEGRANTES' }}
+                <strong class="titulo-grupos">
+                  GRUPOS DE TURNO
+                </strong>
+
+                <div
+                  *ngFor="let g of datos.grupos"
+                  class="grupo-pie"
+                  [ngClass]="claseGrupo(g.orden)"
+                >
+                  GRUPO {{ g.orden }} -
+                  {{ g.integrantes.join(' - ') || 'SIN INTEGRANTES' }}
                 </div>
-                <div *ngIf="!datos.grupos.length" class="grupo-pie">Sin grupos registrados.</div>
+
+                <div
+                  *ngIf="!datos.grupos.length"
+                  class="grupo-pie"
+                >
+                  Sin grupos registrados.
+                </div>
               </td>
-              <td class="fija-anio blanca"></td><td class="fija-dias blanca"></td><td class="fija-prox blanca"></td>
-              <td *ngFor="let m of meses" class="feriados-pie" [attr.colspan]="m.dias.length">
-                <div *ngFor="let f of m.feriados" class="feriado">{{ f }}</div>
-                <span *ngIf="!m.feriados.length" class="text-muted">Sin inhábiles registrados</span>
+
+              <td class="fija-anio blanca"></td>
+              <td class="fija-dias blanca"></td>
+              <td class="fija-prox blanca"></td>
+
+              <!-- FERIADOS Y DÍAS INHÁBILES -->
+              <td
+                *ngFor="let m of meses"
+                class="feriados-pie"
+                [attr.colspan]="m.dias.length"
+              >
+                <div
+                  *ngFor="let f of m.feriados"
+                  class="feriado"
+                >
+                  {{ f }}
+                </div>
+
+                <span
+                  *ngIf="!m.feriados.length"
+                  class="text-muted"
+                >
+                  Sin inhábiles registrados
+                </span>
               </td>
             </tr>
           </tfoot>
         </table>
       </div>
-      <div class="small text-muted mt-2">AÑO / DIAS: primer año anual pendiente y saldo registrado (incluye fracciones futuras). PROX: siguiente año anual pendiente registrado. Saldos de invierno y viaje: mantener el puntero sobre las columnas. Grupos al pie: composición actual.</div>
-      <div class="card mt-3 shadow-sm" *ngIf="detalle as item">
-        <div class="card-header d-flex align-items-center justify-content-between">
-          <strong><i class="bi bi-calendar-check me-1"></i>{{ item.persona }} — {{ item.fecha }}</strong>
-          <button type="button" class="btn-close" aria-label="Cerrar detalle" (click)="detalle = null"></button>
+
+      <!-- INFORMACIÓN ADICIONAL -->
+      <div class="small text-muted mt-2">
+        AÑO / DIAS: primer año anual pendiente y saldo registrado
+        (incluye fracciones futuras).
+        PROX: siguiente año anual pendiente registrado.
+        Saldos de invierno y viaje: mantener el puntero sobre las columnas.
+        Grupos al pie: composición actual.
+      </div>
+
+      <!-- DETALLE DE LICENCIA SELECCIONADA -->
+      <div
+        class="card mt-3 shadow-sm"
+        *ngIf="detalle as item"
+      >
+        <div
+          class="card-header d-flex align-items-center justify-content-between"
+        >
+          <strong>
+            <i class="bi bi-calendar-check me-1"></i>
+            {{ item.persona }} — {{ item.fecha }}
+          </strong>
+
+          <button
+            type="button"
+            class="btn-close"
+            aria-label="Cerrar detalle"
+            (click)="detalle = null"
+          ></button>
         </div>
-        <div class="card-body">{{ item.celda.detalle }}</div>
+
+        <div class="card-body">
+          {{ item.celda.detalle }}
+        </div>
       </div>
     </ng-container>
   </ng-container>
